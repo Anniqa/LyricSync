@@ -172,8 +172,9 @@ own runners are unavailable.
 LyricSync is free software under the [GPL-3.0](LICENSE). It is not affiliated with Spotify, YouTube, Apple, or any
 lyrics provider.
 
-Lyra's face uses DeepSeek-chan chibi stickers from the community archive
-[lmy414/ai-girl-stickers](https://github.com/lmy414/ai-girl-stickers), marked CC0 by their submitters.
+Lyra's animated DeepSeek-chan face uses layered whale-maid artwork and facial expression sheets from
+[kenq1145/deepSeek-pet](https://github.com/kenq1145/deepSeek-pet) (MIT License, Copyright (c) 2026 Jiaming Qian),
+driven natively at 60 fps with blinking, hair/ear physics, music groove, and lip-sync.
 DeepSeek-chan is a fan character, not an official DeepSeek mascot, and LyricSync is not affiliated with DeepSeek.
 To have an image credited or removed, open an issue.
 

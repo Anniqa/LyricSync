@@ -691,8 +691,10 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
         overlayAiButton = overlayView.findViewById(R.id.overlay_ai_button);
         if (overlayAiButton != null) {
+            com.lyricsync.app.ui.LyraFace.set(overlayAiButton, com.lyricsync.app.ui.LyraFace.SLEEPY);
             overlayAiButton.setOnClickListener(v -> {
                 Haptics.tick(v);
+                com.lyricsync.app.ui.LyraFace.poke(overlayAiButton);
                 if (chatWindows.isChatShown()) {
                     chatWindows.minimizeToBubble();
                 } else {
@@ -810,6 +812,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
         overlayPlayPause.setImageResource(playing ? R.drawable.ic_pause : R.drawable.ic_play);
         overlayPlayPause.setColorFilter(theme.accent());
         if (overlayCover != null) overlayCover.setPlaying(playing);
+        syncLyraPlaying(playing);
     }
 
     // ── Sizing ─────────────────────────────────────────────────────────────
@@ -1237,6 +1240,9 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
         aiGreeting = aiChatView.findViewById(R.id.ai_greeting);
         aiMascot = aiChatView.findViewById(R.id.ai_mascot);
         aiHeaderMascot = aiChatView.findViewById(R.id.ai_header_mascot);
+        com.lyricsync.app.ui.LyraFace.makeInteractive(aiMascot);
+        com.lyricsync.app.ui.LyraFace.makeInteractive(aiHeaderMascot);
+        syncAllLyraFaces();
         aiWebSourcesScroll = aiChatView.findViewById(R.id.ai_web_sources_scroll);
         aiWebSourcesContainer = aiChatView.findViewById(R.id.ai_web_sources_container);
         aiChatScroll = aiChatView.findViewById(R.id.ai_chat_scroll);
@@ -1466,21 +1472,43 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
     /** Lyra's line on the empty chat, in character, about what is playing. */
     private void updateAiGreeting(PromptSuggestions.Song song) {
-        if (aiGreeting == null) return;
         String title = currentTrack != null && currentTrack.title != null ? currentTrack.title.trim() : "";
-        int res = title.isEmpty() ? R.string.ai_greeting_idle
-                : !song.hasLyrics ? R.string.ai_greeting_no_lyrics
-                : song.nonLatin ? R.string.ai_greeting_non_latin
-                : R.string.ai_greeting_song;
-        aiGreeting.setText(title.isEmpty() || res == R.string.ai_greeting_idle ? getString(res) : getString(res, title));
-        // A song she can work on gets the proud face; nothing to do gets the annoyed one.
-        int mood = song.hasLyrics && !title.isEmpty() ? com.lyricsync.app.ui.LyraFace.PROUD : com.lyricsync.app.ui.LyraFace.ANNOYED;
-        setLyraMood(aiMascot, mood);
-        setLyraMood(overlayAiButton, mood);
-        setLyraMood(chatWindows != null ? chatWindows.bubbleFace() : null, mood);
+        if (aiGreeting != null) {
+            int res = title.isEmpty() ? R.string.ai_greeting_idle
+                    : !song.hasLyrics ? R.string.ai_greeting_no_lyrics
+                    : song.nonLatin ? R.string.ai_greeting_non_latin
+                    : R.string.ai_greeting_song;
+            aiGreeting.setText(title.isEmpty() || res == R.string.ai_greeting_idle ? getString(res) : getString(res, title));
+        }
+        syncAllLyraFaces();
     }
 
-    /** Lyra's face: annoyed by default, proud on a good song, thinking while she answers, smug after a task. */
+    /** Syncs mood and music-groove playback across every active DeepSeek-chan face. */
+    private void syncAllLyraFaces() {
+        String title = currentTrack != null && currentTrack.title != null ? currentTrack.title.trim() : "";
+        boolean hasLyrics = currentLyrics != null && !currentLyrics.isEmpty();
+        boolean playing = sessionTracker != null && sessionTracker.isPlaying();
+        int mood = title.isEmpty() ? com.lyricsync.app.ui.LyraFace.SLEEPY
+                : (hasLyrics ? com.lyricsync.app.ui.LyraFace.PROUD : com.lyricsync.app.ui.LyraFace.ANNOYED);
+        boolean aiBusy = activeChatCall != null;
+        setLyraMood(overlayAiButton, mood);
+        setLyraMood(aiMascot, mood);
+        if (!aiBusy) {
+            setLyraMood(aiHeaderMascot, mood);
+        }
+        ImageView bubble = chatWindows != null ? chatWindows.bubbleFace() : null;
+        setLyraMood(bubble, aiBusy ? com.lyricsync.app.ui.LyraFace.THINKING : mood);
+        syncLyraPlaying(playing);
+    }
+
+    private void syncLyraPlaying(boolean playing) {
+        com.lyricsync.app.ui.LyraFace.setPlaying(overlayAiButton, playing);
+        com.lyricsync.app.ui.LyraFace.setPlaying(aiMascot, playing);
+        com.lyricsync.app.ui.LyraFace.setPlaying(aiHeaderMascot, playing);
+        com.lyricsync.app.ui.LyraFace.setPlaying(chatWindows != null ? chatWindows.bubbleFace() : null, playing);
+    }
+
+    /** Lyra's face: sleepy when idle, annoyed without lyrics, proud on a song, thinking while answering, smug after a task, hurt on error. */
     private void setLyraMood(ImageView view, int mood) {
         com.lyricsync.app.ui.LyraFace.set(view, mood);
     }
@@ -2127,6 +2155,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
         activeAiBubbleAnimator.startThinking(getString(R.string.ai_thinking));
         setAiGenerating(true);
         setLyraMood(aiHeaderMascot, com.lyricsync.app.ui.LyraFace.THINKING);
+        setLyraMood(chatWindows != null ? chatWindows.bubbleFace() : null, com.lyricsync.app.ui.LyraFace.THINKING);
         final boolean[] actedOk = {false};
 
         if (activeChatCall != null) {
@@ -2183,6 +2212,8 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
                     public void onDelta(String textDelta) {
                         handler.post(() -> {
                             responseAcc.append(textDelta);
+                            com.lyricsync.app.ui.LyraFace.pulseTalk(aiHeaderMascot, textDelta);
+                            com.lyricsync.app.ui.LyraFace.pulseTalk(chatWindows != null ? chatWindows.bubbleFace() : null, textDelta);
                             if (activeAiBubbleAnimator != null) {
                                 activeAiBubbleAnimator.updateStream(FollowUps.visible(responseAcc.toString()));
                             }
@@ -2208,7 +2239,9 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
                             }
                             addSourceChipsBelowBubble(webSources);
                             showFollowUps(reply.suggestions);
-                            setLyraMood(aiHeaderMascot, actedOk[0] ? com.lyricsync.app.ui.LyraFace.SMUG : com.lyricsync.app.ui.LyraFace.PROUD);
+                            int doneMood = actedOk[0] ? com.lyricsync.app.ui.LyraFace.SMUG : com.lyricsync.app.ui.LyraFace.PROUD;
+                            setLyraMood(aiHeaderMascot, doneMood);
+                            setLyraMood(chatWindows != null ? chatWindows.bubbleFace() : null, doneMood);
                             scrollAiChatToBottom();
                         });
                     }
@@ -2219,6 +2252,8 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
                             activeChatCall = null;
                             setAiGenerating(false);
                             hideToolStatusNow();
+                            setLyraMood(aiHeaderMascot, com.lyricsync.app.ui.LyraFace.ERROR);
+                            setLyraMood(chatWindows != null ? chatWindows.bubbleFace() : null, com.lyricsync.app.ui.LyraFace.ERROR);
                             if (activeAiBubbleAnimator != null) {
                                 activeAiBubbleAnimator.error(error != null ? error.getMessage() : "Unknown error");
                                 activeAiBubbleAnimator = null;
@@ -2840,6 +2875,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
             scrollView.setAlpha(0f);
             scrollView.animate().alpha(1f).setDuration(Anim.D_MED).start();
         }
+        syncAllLyraFaces();
     }
 
     /** Nothing is playing at all — different message from "this track has no lyrics". */
@@ -2865,6 +2901,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
         overlayEmpty.setVisibility(View.VISIBLE);
         overlayEmpty.setAlpha(0f);
         overlayEmpty.animate().alpha(1f).setDuration(Anim.D_MED).start();
+        syncAllLyraFaces();
     }
 
     private void startSkeletonShimmer() {
@@ -3231,8 +3268,19 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
         View activeView = lyricsContainer.getChildAt(activeIndex);
         if (activeView != null && springScroller != null) {
+            boolean lineChanged = activeIndex != lastActiveLineIndex;
             lastActiveLineIndex = activeIndex;
             springScroller.followView(activeView, deltaTime);
+            if (lineChanged && sessionTracker != null && sessionTracker.isPlaying()
+                    && activeIndex < currentLyrics.lines.size()) {
+                LyricsData.LyricsLine cur = currentLyrics.lines.get(activeIndex);
+                if (!cur.isInterlude) {
+                    com.lyricsync.app.ui.LyraFace.onLyricLine(overlayAiButton, cur.text);
+                    com.lyricsync.app.ui.LyraFace.onLyricLine(aiMascot, cur.text);
+                    com.lyricsync.app.ui.LyraFace.onLyricLine(
+                            chatWindows != null ? chatWindows.bubbleFace() : null, cur.text);
+                }
+            }
         }
     }
 
