@@ -26,15 +26,15 @@ public class CodexLiveTest {
         String token = System.getenv("CODEX_ACCESS_TOKEN"), account = System.getenv("CODEX_ACCOUNT_ID");
         Assume.assumeTrue("1".equals(System.getenv("LYRICSYNC_LIVE")) && token != null && account != null);
         String model = System.getenv("CODEX_MODEL") != null ? System.getenv("CODEX_MODEL") : "gpt-6-luna";
-        AntigravityApiClient client = new AntigravityApiClient(null, null, new AntigravityApiClientToolLoopTest.FakeToolExecutor());
+        AiApiClient client = new AiApiClient(null, new AiApiClientToolLoopTest.FakeToolExecutor());
         List<String> calls = new ArrayList<>();
-        client.setLyricActionDelegate(new AntigravityApiClientToolLoopTest.RecordingDelegate(calls));
-        AiProvider.Settings s = new AiProvider.Settings(true, AiProvider.CODEX_BASE_URL, "", model, "", false, true, "low");
+        client.setLyricActionDelegate(new AiApiClientToolLoopTest.RecordingDelegate(calls));
+        AiProvider.Settings s = new AiProvider.Settings(true, AiProvider.CODEX_BASE_URL, "", model, "", true, "low");
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> out = new AtomicReference<>();
         new CodexTurn(client, r -> r.onToken(token, account), s,
                 Arrays.asList(new AiChatMessage("system", "You control a music app. Be brief."), AiChatMessage.user("Pause the music, then say done.")),
-                false, new AntigravityApiClient.StreamListener() {
+                false, new AiApiClient.StreamListener() {
                     @Override public void onComplete(String full, List<String> src, int p, int c) {
                         out.set(full + " [tokens " + p + "/" + c + "]");
                         done.countDown();

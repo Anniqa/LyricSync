@@ -1,6 +1,6 @@
 package com.lyricsync.app.ai.service;
 
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.history.AiChatHistoryManager;
 import com.lyricsync.app.ai.model.AiChatMessage;
 import com.lyricsync.app.ai.util.FollowUps;
@@ -13,14 +13,14 @@ import java.util.UUID;
 /**
  * Manages interactive, multi-turn AI chat sessions discussing the active song.
  * Maintains conversation history, constructs contextual song prompts, and
- * streams responses via AntigravityApiClient with alternating role guarantees
+ * streams responses via AiApiClient with alternating role guarantees
  * and race condition protection across track changes.
  */
 public class SongChatManager {
 
-    public static final String DEFAULT_MODEL = "gemini-3.8-flash-high";
+    public static final String DEFAULT_MODEL = "default";
 
-    private final AntigravityApiClient apiClient;
+    private final AiApiClient apiClient;
     private volatile String modelId;
     private volatile String appLanguage = "en";
     private volatile String title;
@@ -28,7 +28,7 @@ public class SongChatManager {
     private volatile String fullLyrics;
     private volatile String appState;
     private volatile long currentSessionId = 0;
-    private volatile AntigravityApiClient.Cancellable activeCall;
+    private volatile AiApiClient.Cancellable activeCall;
 
     private volatile String activeSessionUuid = UUID.randomUUID().toString();
     private volatile AiChatHistoryManager historyManager;
@@ -36,11 +36,11 @@ public class SongChatManager {
     private final List<AiChatMessage> history = new ArrayList<>();
     private final List<String> lastWebSources = new ArrayList<>();
 
-    public SongChatManager(AntigravityApiClient apiClient) {
+    public SongChatManager(AiApiClient apiClient) {
         this(apiClient, DEFAULT_MODEL);
     }
 
-    public SongChatManager(AntigravityApiClient apiClient, String modelId) {
+    public SongChatManager(AiApiClient apiClient, String modelId) {
         this.apiClient = apiClient;
         this.modelId = (modelId != null && !modelId.trim().isEmpty()) ? modelId.trim() : DEFAULT_MODEL;
     }
@@ -324,15 +324,15 @@ public class SongChatManager {
      * response upon completion. Rolls back the user turn if the stream fails or is cancelled
      * to preserve the alternating role invariant.
      */
-    public AntigravityApiClient.Cancellable sendMessage(final String userMessage, final boolean enableWebSearch,
-                                                        final AntigravityApiClient.StreamListener listener) {
+    public AiApiClient.Cancellable sendMessage(final String userMessage, final boolean enableWebSearch,
+                                                        final AiApiClient.StreamListener listener) {
         if (userMessage == null || userMessage.trim().isEmpty()) {
             failFast(listener, new IllegalArgumentException("User message cannot be empty"));
             return new NoOpCancellable();
         }
 
         if (apiClient == null) {
-            failFast(listener, new IllegalStateException("AntigravityApiClient is null"));
+            failFast(listener, new IllegalStateException("AiApiClient is null"));
             return new NoOpCancellable();
         }
 
@@ -359,8 +359,8 @@ public class SongChatManager {
             }
         });
 
-        AntigravityApiClient.Cancellable innerCall = apiClient.generateContentStream(
-                modelId, messagesToSend, enableWebSearch, null, new AntigravityApiClient.StreamListener() {
+        AiApiClient.Cancellable innerCall = apiClient.generateContentStream(
+                modelId, messagesToSend, enableWebSearch, null, new AiApiClient.StreamListener() {
             @Override
             public void onDelta(String textDelta) {
                 if (stale(sessionHandle, sessionId)) return;
@@ -436,18 +436,18 @@ public class SongChatManager {
     }
 
     private interface Forward {
-        void send(AntigravityApiClient.StreamListener l) throws Throwable;
+        void send(AiApiClient.StreamListener l) throws Throwable;
     }
 
     /** Single copy of the never-let-a-throw-escape forwarding the callbacks repeat five times. */
-    private static void safeForward(AntigravityApiClient.StreamListener listener, Forward f) {
+    private static void safeForward(AiApiClient.StreamListener listener, Forward f) {
         if (listener == null) return;
         try {
             f.send(listener);
         } catch (Throwable ignored) {}
     }
 
-    private void failFast(AntigravityApiClient.StreamListener listener, RuntimeException e) {
+    private void failFast(AiApiClient.StreamListener listener, RuntimeException e) {
         if (listener != null) {
             listener.onError(e);
         }
@@ -462,16 +462,16 @@ public class SongChatManager {
         }
     }
 
-    private static class SessionCancellable implements AntigravityApiClient.Cancellable {
+    private static class SessionCancellable implements AiApiClient.Cancellable {
         private volatile boolean cancelled = false;
-        private volatile AntigravityApiClient.Cancellable inner;
+        private volatile AiApiClient.Cancellable inner;
         private final Runnable onCancel;
 
         SessionCancellable(Runnable onCancel) {
             this.onCancel = onCancel;
         }
 
-        void setInner(AntigravityApiClient.Cancellable inner) {
+        void setInner(AiApiClient.Cancellable inner) {
             this.inner = inner;
             if (cancelled && inner != null) {
                 inner.cancel();
@@ -497,7 +497,7 @@ public class SongChatManager {
         }
     }
 
-    private static class NoOpCancellable implements AntigravityApiClient.Cancellable {
+    private static class NoOpCancellable implements AiApiClient.Cancellable {
         @Override
         public void cancel() {}
 

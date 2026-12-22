@@ -9,7 +9,7 @@ import java.util.Locale;
 public final class ProviderBrand {
     private ProviderBrand() {}
 
-    public enum Logo { GOOGLE, OPENAI, DEEPSEEK, RIVER, OPENROUTER, OLLAMA, API }
+    public enum Logo { OPENAI, DEEPSEEK, RIVER, OPENROUTER, OLLAMA, API }
 
     public static final class Brand {
         public final Logo logo;
@@ -25,7 +25,6 @@ public final class ProviderBrand {
         }
     }
 
-    public static final Brand GOOGLE = new Brand(Logo.GOOGLE, 0xFF1A2A4A, 0xFF8AB4F8);
     public static final Brand CHATGPT = new Brand(Logo.OPENAI, 0xFF0F3D33, 0xFFFFFFFF);
 
     /** Brand for an OpenAI-compatible base URL; unknown hosts get the generic API mark. */

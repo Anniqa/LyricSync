@@ -3,7 +3,7 @@ package com.lyricsync.app.ai.model;
 import java.util.Objects;
 
 /**
- * Represents a single chat message turn in an Antigravity AI conversation.
+ * Represents a single chat message turn in an Lyra AI AI conversation.
  */
 public class AiChatMessage {
 

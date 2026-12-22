@@ -9,8 +9,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.lyricsync.app.ai.auth.AntigravityAuthManager;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.model.AiChatMessage;
 import com.lyricsync.app.ai.util.JsonResponse;
 import com.lyricsync.app.lyrics.model.LyricsData;
@@ -24,14 +23,14 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 /**
- * Translates lyrics with the AI model and falls back to Google Translate when AI is off,
- * the user is signed out, the call fails or times out, or the answer covers too few lines.
+ * Translates lyrics with the configured AI provider and falls back to Google Translate when AI is
+ * off, no provider is configured, the call fails or times out, or the answer covers too few lines.
  * Only the latest request may deliver a result.
  */
 public class AiTranslationService {
 
     public static final String PREF_AI_TRANSLATION_ENABLED = "pref_ai_translation_enabled";
-    public static final String DEFAULT_MODEL = "gemini-3.8-flash-high";
+    public static final String DEFAULT_MODEL = "";
     /** A whole song in one call; a thinking model needs more than a few seconds. */
     static final long DEFAULT_TIMEOUT_MS = 30_000;
     /** Below this share of translated lines the AI answer is dropped for Google's. */
@@ -44,27 +43,24 @@ public class AiTranslationService {
     });
 
     private final SharedPreferences prefs;
-    private final AntigravityAuthManager auth;
-    private final AntigravityApiClient api;
+    private final AiApiClient api;
     private final GoogleTranslateService google;
     private final long timeoutMs;
     private final Handler mainHandler;
 
     private int generation;
-    private AntigravityApiClient.Cancellable activeCall;
+    private AiApiClient.Cancellable activeCall;
     private ScheduledFuture<?> timeout;
 
-    public AiTranslationService(Context context, AntigravityAuthManager auth,
-                                AntigravityApiClient api, GoogleTranslateService google) {
-        this(context.getSharedPreferences("lyricsync", Context.MODE_PRIVATE), auth, api, google,
+    public AiTranslationService(Context context, AiApiClient api, GoogleTranslateService google) {
+        this(context.getSharedPreferences("lyricsync", Context.MODE_PRIVATE), api, google,
                 DEFAULT_TIMEOUT_MS, new Handler(Looper.getMainLooper()));
     }
 
     /** {@code mainHandler} null runs callbacks inline (tests). */
-    AiTranslationService(SharedPreferences prefs, AntigravityAuthManager auth, AntigravityApiClient api,
+    AiTranslationService(SharedPreferences prefs, AiApiClient api,
                          GoogleTranslateService google, long timeoutMs, Handler mainHandler) {
         this.prefs = prefs;
-        this.auth = auth;
         this.api = api;
         this.google = google;
         this.timeoutMs = timeoutMs;
@@ -83,7 +79,7 @@ public class AiTranslationService {
             return;
         }
         boolean aiOn = prefs == null || prefs.getBoolean(PREF_AI_TRANSLATION_ENABLED, true);
-        boolean backend = api != null && (api.usesCustomProvider() || (auth != null && auth.isAuthenticated()));
+        boolean backend = api != null && api.isAuthenticated();
         if (!aiOn || !backend) {
             google.translateLines(allLines, targetLang, callback);
             return;
@@ -91,7 +87,7 @@ public class AiTranslationService {
 
         List<AiChatMessage> prompt = Collections.singletonList(AiChatMessage.user(buildPrompt(lines, lang)));
         timeout = TIMER.schedule(() -> fallback(gen, allLines, targetLang, callback), timeoutMs, TimeUnit.MILLISECONDS);
-        activeCall = api.generateContent(DEFAULT_MODEL, prompt, false, "low", new AntigravityApiClient.CompletionCallback() {
+        activeCall = api.generateContent(DEFAULT_MODEL, prompt, false, "low", new AiApiClient.CompletionCallback() {
             @Override
             public void onComplete(String fullText, List<String> webSources, int promptTokens, int candidateTokens) {
                 GoogleTranslateParser.ParseResult result = apply(fullText, lines, lang);

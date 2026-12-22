@@ -4,10 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.SourceItem;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolCallback;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolCancellable;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolResult;
+import com.lyricsync.app.ai.tools.AiToolExecutor.SourceItem;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolCallback;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolCancellable;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolResult;
 import com.lyricsync.app.ai.util.ApiErrors;
 
 import java.io.IOException;
@@ -49,7 +49,7 @@ final class ExaSearch {
         call.enqueue(new Callback() {
             @Override
             public void onFailure(Call c, IOException e) {
-                if (!handle.isCancelled()) callback.onResult(AntigravityToolExecutor.createGracefulErrorResult(
+                if (!handle.isCancelled()) callback.onResult(AiToolExecutor.createGracefulErrorResult(
                         "Exa search failed: " + e.getMessage()));
             }
 
@@ -59,10 +59,10 @@ final class ExaSearch {
                 try (ResponseBody b = response.body()) {
                     String text = b != null ? b.string() : "";
                     callback.onResult(response.isSuccessful() ? parse(query, text)
-                            : AntigravityToolExecutor.createGracefulErrorResult("Exa search failed: "
+                            : AiToolExecutor.createGracefulErrorResult("Exa search failed: "
                             + ApiErrors.message(text, "HTTP " + response.code())));
                 } catch (Exception e) {
-                    callback.onResult(AntigravityToolExecutor.createGracefulErrorResult("Exa search failed: " + e.getMessage()));
+                    callback.onResult(AiToolExecutor.createGracefulErrorResult("Exa search failed: " + e.getMessage()));
                 }
             }
         });
@@ -76,7 +76,7 @@ final class ExaSearch {
             JsonElement r = root.isJsonObject() ? root.getAsJsonObject().get("results") : null;
             results = r != null && r.isJsonArray() ? r.getAsJsonArray() : new JsonArray();
         } catch (Exception e) {
-            return AntigravityToolExecutor.createGracefulErrorResult("Exa returned an unreadable response.");
+            return AiToolExecutor.createGracefulErrorResult("Exa returned an unreadable response.");
         }
         List<SourceItem> sources = new ArrayList<>();
         JsonArray out = new JsonArray();
@@ -106,7 +106,7 @@ final class ExaSearch {
             sources.add(new SourceItem(title.isEmpty() ? url : title, url, snippet));
         }
         if (sources.isEmpty()) {
-            return AntigravityToolExecutor.createGracefulErrorResult("Exa found nothing for: " + query);
+            return AiToolExecutor.createGracefulErrorResult("Exa found nothing for: " + query);
         }
         JsonObject output = new JsonObject();
         output.addProperty("engine", "exa");

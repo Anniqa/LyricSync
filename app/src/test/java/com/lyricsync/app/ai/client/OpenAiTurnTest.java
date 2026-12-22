@@ -45,7 +45,7 @@ public class OpenAiTurnTest {
     /** A streamed call with fragmented arguments runs the tool, then the model answers. */
     @Test
     public void streamedToolCallRunsAndReplays() throws InterruptedException {
-        AntigravityApiClientToolLoopTest.MultiTurnMockInterceptor server = new AntigravityApiClientToolLoopTest.MultiTurnMockInterceptor();
+        AiApiClientToolLoopTest.MultiTurnMockInterceptor server = new AiApiClientToolLoopTest.MultiTurnMockInterceptor();
         server.enqueueSseResponse(
                 "data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"pause it\"}}]}\n\n"
                         + "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"control_playback\",\"arguments\":\"{\\\"act\"}}]}}]}\n\n"
@@ -56,17 +56,17 @@ public class OpenAiTurnTest {
                         + "data: {\"choices\":[{\"delta\":{\"content\":\"hmph.\"}}],\"usage\":{\"prompt_tokens\":12,\"completion_tokens\":3}}\n\n"
                         + "data: [DONE]\n\n");
         OkHttpClient http = new OkHttpClient.Builder().addInterceptor(server).build();
-        AntigravityApiClient client = new AntigravityApiClient(null, http, new AntigravityApiClientToolLoopTest.FakeToolExecutor());
+        AiApiClient client = new AiApiClient(http, new AiApiClientToolLoopTest.FakeToolExecutor());
         List<String> calls = new ArrayList<>();
-        client.setLyricActionDelegate(new AntigravityApiClientToolLoopTest.RecordingDelegate(calls));
-        client.setProviderSettings(() -> new AiProvider.Settings(true, "https://api.example.com/v1", "sk-test", "deepseek-chat", "", false));
+        client.setLyricActionDelegate(new AiApiClientToolLoopTest.RecordingDelegate(calls));
+        client.setProviderSettings(() -> new AiProvider.Settings(true, "https://api.example.com/v1", "sk-test", "deepseek-chat", ""));
         assertTrue(client.isAuthenticated());
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> text = new AtomicReference<>();
         AtomicReference<Integer> tokens = new AtomicReference<>();
         client.generateContentStream("gemini-ignored", Arrays.asList(AiChatMessage.user("pause")), false, "high",
-                new AntigravityApiClient.StreamListener() {
+                new AiApiClient.StreamListener() {
                     @Override
                     public void onComplete(String full, List<String> sources, int prompt, int candidate) {
                         text.set(full);

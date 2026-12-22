@@ -4,10 +4,10 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.lyricsync.app.ai.client.AntigravityApiClient.FunctionCall;
-import com.lyricsync.app.ai.client.AntigravityApiClient.StreamListener;
+import com.lyricsync.app.ai.client.AiApiClient.FunctionCall;
+import com.lyricsync.app.ai.client.AiApiClient.StreamListener;
 import com.lyricsync.app.ai.model.AiChatMessage;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolResult;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolResult;
 import com.lyricsync.app.ai.util.ApiErrors;
 
 import java.io.IOException;
@@ -38,12 +38,12 @@ final class OpenAiTurn extends ToolTurn {
     private final StringBuilder roundText = new StringBuilder();
     private final StringBuilder roundReasoning = new StringBuilder();
 
-    OpenAiTurn(AntigravityApiClient owner, AiProvider.Settings provider, List<AiChatMessage> history,
+    OpenAiTurn(AiApiClient owner, AiProvider.Settings provider, List<AiChatMessage> history,
                boolean webTools, StreamListener listener) {
         super(owner, listener);
         this.provider = provider;
         this.messages = toMessages(history);
-        boolean search = webTools && AiProvider.searchEngine(provider, owner.toolExecutor.googleSignedIn()) != null;
+        boolean search = webTools && AiProvider.searchEngine(provider) != null;
         this.tools = toolDeclarations(webTools, search);
     }
 

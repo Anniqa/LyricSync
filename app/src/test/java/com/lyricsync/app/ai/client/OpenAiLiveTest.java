@@ -34,15 +34,15 @@ public class OpenAiLiveTest {
         System.out.println("models: " + models.get());
         String model = System.getenv("AI_MODEL") != null ? System.getenv("AI_MODEL") : models.get().get(0);
 
-        AntigravityApiClient client = new AntigravityApiClient(null, null, new AntigravityApiClientToolLoopTest.FakeToolExecutor());
+        AiApiClient client = new AiApiClient(null, new AiApiClientToolLoopTest.FakeToolExecutor());
         List<String> calls = new ArrayList<>();
-        client.setLyricActionDelegate(new AntigravityApiClientToolLoopTest.RecordingDelegate(calls));
-        client.setProviderSettings(() -> new AiProvider.Settings(true, base, key, model, "", false));
+        client.setLyricActionDelegate(new AiApiClientToolLoopTest.RecordingDelegate(calls));
+        client.setProviderSettings(() -> new AiProvider.Settings(true, base, key, model, ""));
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> out = new AtomicReference<>();
         client.generateContentStream(null, Arrays.asList(
                 AiChatMessage.user("You control a music lyrics app through tools. Pause the music, then reply in one short sentence.")),
-                false, null, new AntigravityApiClient.StreamListener() {
+                false, null, new AiApiClient.StreamListener() {
                     @Override public void onComplete(String full, List<String> s, int p, int c) { out.set(full); done.countDown(); }
                     @Override public void onError(Exception e) { out.set("ERROR " + e.getMessage()); done.countDown(); }
                 });
@@ -58,17 +58,16 @@ public class OpenAiLiveTest {
         String base = System.getenv("AI_BASE_URL"), key = System.getenv("AI_API_KEY"), exa = System.getenv("EXA_API_KEY");
         Assume.assumeTrue("1".equals(System.getenv("LYRICSYNC_LIVE")) && base != null && key != null && exa != null);
         String model = System.getenv("AI_MODEL");
-        AiProvider.Settings settings = new AiProvider.Settings(true, base, key, model, exa, false);
-        com.lyricsync.app.ai.tools.AntigravityToolExecutor tools =
-                new com.lyricsync.app.ai.tools.AntigravityToolExecutor((com.lyricsync.app.ai.auth.AntigravityAuthManager) null);
-        AntigravityApiClient client = new AntigravityApiClient(null, null, tools);
+        AiProvider.Settings settings = new AiProvider.Settings(true, base, key, model, exa);
+        com.lyricsync.app.ai.tools.AiToolExecutor tools = new com.lyricsync.app.ai.tools.AiToolExecutor();
+        AiApiClient client = new AiApiClient(null, tools);
         client.setProviderSettings(() -> settings);
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> out = new AtomicReference<>();
         List<String> sources = new ArrayList<>();
         client.generateContentStream(null, Arrays.asList(AiChatMessage.user(
                 "Use web_search once: what album is My Chemical Romance's 'This Is How I Disappear' on? One sentence.")),
-                true, null, new AntigravityApiClient.StreamListener() {
+                true, null, new AiApiClient.StreamListener() {
                     @Override public void onToolExecuting(String n, String q) { System.out.println("tool " + n + ": " + q); }
                     @Override public void onComplete(String full, List<String> s, int p, int c) { out.set(full); sources.addAll(s); done.countDown(); }
                     @Override public void onError(Exception e) { out.set("ERROR " + e.getMessage()); done.countDown(); }

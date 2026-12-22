@@ -152,9 +152,9 @@ public class OAuthLoopbackServer {
     private ServerSocket serverSocket;
     private volatile boolean running = false;
 
-    /** Google Antigravity callback: 127.0.0.1:51121/oauth-callback. */
+    /** configured AI provider callback: 127.0.0.1:51121/oauth-callback. */
     public OAuthLoopbackServer() {
-        this(PORT, PATH, "Antigravity AI Authorization", "akun Google");
+        this(PORT, PATH, "Lyra AI AI Authorization", "akun Google");
     }
 
     /** @param service shown on the result page; {@code account} completes "Autentikasi … berhasil". */

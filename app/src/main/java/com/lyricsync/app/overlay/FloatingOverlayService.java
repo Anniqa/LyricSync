@@ -38,18 +38,15 @@ import android.widget.SeekBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.lyricsync.app.ai.auth.AntigravityAuthManager;
+import com.lyricsync.app.ai.client.AiApiClient;
+import com.lyricsync.app.ai.client.AiClients;
 import com.lyricsync.app.ai.client.AiProvider;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
 import com.lyricsync.app.ai.client.LyricActionDelegate;
 import com.lyricsync.app.ai.client.MainThreadLyricActionRouter;
-import com.lyricsync.app.ai.client.AntigravityQuotaClient;
 import com.lyricsync.app.ai.history.AiChatHistoryManager;
-import com.lyricsync.app.ai.model.QuotaSummary;
 import com.lyricsync.app.ai.service.PromptSuggestions;
 import com.lyricsync.app.ai.service.SongChatManager;
 import com.lyricsync.app.ai.util.FollowUps;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor;
 import com.lyricsync.app.ai.tools.LyricsEditor;
 import com.lyricsync.app.ai.util.AiStreamingAnimator;
 import com.lyricsync.app.ai.util.CleanMarkdownFormatter;
@@ -309,7 +306,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
     private View[] panelPages;
     private boolean translationEnabled = false;
     private SyllableHighlighter highlighter;
-    private AntigravityApiClient apiClient;
+    private AiApiClient apiClient;
     private AiSyllableTransliterationService aiTransliterationService;
     private LyricsCacheManager lyricsCacheManager;
     /** The AI's edits and their undo history for the current lyrics. */
@@ -341,10 +338,9 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
     SongChatManager songChatManager;
     AiChatHistoryManager aiChatHistoryManager;
-    private AntigravityQuotaClient quotaClient;
-    AntigravityApiClient.Cancellable activeChatCall;
+    AiApiClient.Cancellable activeChatCall;
     private final OverlayChatHistoryController chatHistoryController = new OverlayChatHistoryController(this);
-    private AntigravityApiClient.Cancellable activeTransliterationCall;
+    private AiApiClient.Cancellable activeTransliterationCall;
     AiStreamingAnimator activeAiBubbleAnimator;
     private boolean aiWebSearchEnabled = false;
 
@@ -457,26 +453,14 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
         sharedPrefs = getSharedPreferences(OverlayPrefKeys.FILE, MODE_PRIVATE);
         translateService = new GoogleTranslateService();
-        AntigravityAuthManager authManager =
-                AntigravityAuthManager.getInstance(this);
-        apiClient = new AntigravityApiClient(authManager);
+        apiClient = AiClients.forApp(this);
         apiClient.setLyricActionDelegate(new MainThreadLyricActionRouter(handler, this));
-        final SharedPreferences providerPrefs = sharedPrefs;
-        apiClient.setProviderSettings(() -> AiProvider.read(providerPrefs));
-        apiClient.setCodexAuth(com.lyricsync.app.ai.auth.CodexAuth.get(this));
-        aiTranslationService = new AiTranslationService(
-                this, authManager, apiClient, translateService);
+        aiTranslationService = new AiTranslationService(this, apiClient, translateService);
         songChatManager = new SongChatManager(apiClient);
         aiChatHistoryManager = new AiChatHistoryManager(this);
         songChatManager.setHistoryManager(aiChatHistoryManager);
         aiTransliterationService = new AiSyllableTransliterationService(this, apiClient);
         lyricsCacheManager = new LyricsCacheManager(this);
-        quotaClient = new AntigravityQuotaClient(authManager);
-        // Capture the SharedPreferences instance, not the service, so this static supplier
-        // does not keep the Service (a Context) alive after onDestroy.
-        final SharedPreferences chatModelPrefs = sharedPrefs;
-        AntigravityToolExecutor.setChatModelSupplier(() ->
-                chatModelPrefs.getString(OverlayPrefKeys.AI_MODEL, SongChatManager.DEFAULT_MODEL));
         translationEnabled = sharedPrefs.getBoolean(
                 GoogleTranslateService.PREF_TRANSLATION_ENABLED, false);
         loadTypefaces();
@@ -1320,30 +1304,14 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
     }
 
     private void fetchQuotaIfAuthenticated() {
+        if (aiQuotaBadge == null) return;
         AiProvider.Settings provider = AiProvider.read(sharedPrefs);
-        if (provider.customReady() && aiQuotaBadge != null) {
+        if (provider.customReady()) {
             aiQuotaBadge.setText(AiProvider.shortModel(provider.model));
             aiQuotaBadge.setVisibility(View.VISIBLE);
-            return;
+        } else {
+            aiQuotaBadge.setVisibility(View.GONE);
         }
-        if (quotaClient == null) return;
-        quotaClient.fetchQuota(new AntigravityQuotaClient.QuotaCallback() {
-            @Override
-            public void onQuotaLoaded(QuotaSummary summary) {
-                handler.post(() -> {
-                    if (aiQuotaBadge != null && summary != null) {
-                        int pct = Math.round(summary.geminiWeeklyFraction * 100f);
-                        aiQuotaBadge.setText(getString(R.string.overlay_ai_quota, pct));
-                        aiQuotaBadge.setVisibility(View.VISIBLE);
-                    }
-                });
-            }
-
-            @Override
-            public void onError(String error) {
-                // Silently ignore or leave hidden
-            }
-        });
     }
 
     private void displayWebSources(List<String> sources) {
@@ -2169,7 +2137,7 @@ public class FloatingOverlayService extends Service implements LyricActionDelega
 
         final StringBuilder responseAcc = new StringBuilder();
         activeChatCall = songChatManager.sendMessage(userQuery, aiWebSearchEnabled,
-                new AntigravityApiClient.StreamListener() {
+                new AiApiClient.StreamListener() {
                     @Override
                     public void onToolExecuting(String toolName, String queryOrUrl) {
                         handler.post(() -> {

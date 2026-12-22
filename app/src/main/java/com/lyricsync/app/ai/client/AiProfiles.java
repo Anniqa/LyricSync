@@ -15,7 +15,7 @@ import java.util.Locale;
  * <p>Profiles are stored as JSON; the <em>active</em> one is mirrored into the four
  * {@code pref_ai_custom_*} keys that {@link AiProvider#read} and the overlay already use,
  * so switching or saving applies immediately with no other code involved. No active
- * profile means Google Antigravity answers.
+ * profile means configured AI provider answers.
  */
 public final class AiProfiles {
     private AiProfiles() {}

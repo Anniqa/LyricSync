@@ -8,7 +8,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.model.AiChatMessage;
 import com.lyricsync.app.ai.util.JsonResponse;
 import com.lyricsync.app.lyrics.model.LyricsData;
@@ -30,9 +30,9 @@ import java.util.regex.Pattern;
  */
 public class AiSyllableTransliterationService {
     static final int BATCH_SIZE = 20;
-    private static final String MODEL = "gemini-3.8-flash-high";
+    private static final String MODEL = "default";
 
-    private final AntigravityApiClient apiClient;
+    private final AiApiClient apiClient;
     private final Handler mainHandler;
 
     public interface Callback {
@@ -40,12 +40,12 @@ public class AiSyllableTransliterationService {
         void onError(String message);
     }
 
-    public AiSyllableTransliterationService(Context context, AntigravityApiClient apiClient) {
+    public AiSyllableTransliterationService(Context context, AiApiClient apiClient) {
         this(apiClient, new Handler(Looper.getMainLooper()));
     }
 
     /** {@code mainHandler} null runs everything inline (tests). */
-    AiSyllableTransliterationService(AntigravityApiClient apiClient, Handler mainHandler) {
+    AiSyllableTransliterationService(AiApiClient apiClient, Handler mainHandler) {
         this.apiClient = apiClient;
         this.mainHandler = mainHandler;
     }
@@ -55,7 +55,7 @@ public class AiSyllableTransliterationService {
      * {@code line.translation} when {@code translateTo} is set. Results are applied on the
      * main thread, where the renderer reads them; a failed batch is retried once.
      */
-    public AntigravityApiClient.Cancellable transliterateSyllablesAsync(LyricsData data, String title, String artist,
+    public AiApiClient.Cancellable transliterateSyllablesAsync(LyricsData data, String title, String artist,
                                                                      String translateTo, Callback callback) {
         Job job = new Job(data, title, artist, translateTo, callback);
         if (data == null || data.lines == null || data.lines.isEmpty() || apiClient == null) {
@@ -71,7 +71,7 @@ public class AiSyllableTransliterationService {
         return job;
     }
 
-    private final class Job implements AntigravityApiClient.Cancellable {
+    private final class Job implements AiApiClient.Cancellable {
         final LyricsData data;
         final String title;
         final String artist;
@@ -81,7 +81,7 @@ public class AiSyllableTransliterationService {
         int start;
         boolean retried;
         volatile boolean cancelled;
-        private AntigravityApiClient.Cancellable call;
+        private AiApiClient.Cancellable call;
 
         Job(LyricsData data, String title, String artist, String translateTo, Callback callback) {
             this.data = data;
@@ -101,9 +101,9 @@ public class AiSyllableTransliterationService {
             }
             final List<LyricsData.LyricsLine> batch = lines.subList(start, Math.min(start + BATCH_SIZE, lines.size()));
             String prompt = buildPrompt(title, artist, batch, translateTo);
-            AntigravityApiClient.Cancellable c = apiClient.generateContent(MODEL,
+            AiApiClient.Cancellable c = apiClient.generateContent(MODEL,
                     Collections.singletonList(AiChatMessage.user(prompt)), false, "low",
-                    new AntigravityApiClient.CompletionCallback() {
+                    new AiApiClient.CompletionCallback() {
                         @Override
                         public void onComplete(String fullText, List<String> webSources, int promptTokens, int candidateTokens) {
                             post(() -> {

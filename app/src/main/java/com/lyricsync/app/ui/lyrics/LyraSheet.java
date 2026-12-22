@@ -24,7 +24,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.lyricsync.app.R;
 import com.lyricsync.app.ai.client.AiClients;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.client.MainThreadLyricActionRouter;
 import com.lyricsync.app.ai.service.SongChatManager;
 import com.lyricsync.app.ai.util.CleanMarkdownFormatter;
@@ -70,7 +70,7 @@ final class LyraSheet {
 
     private final Activity activity;
     private final Context ctx;
-    private final AntigravityApiClient ai;
+    private final AiApiClient ai;
     private final SongChatManager chat;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -80,7 +80,7 @@ final class LyraSheet {
     private NestedScrollView scroll;
     private EditText input;
     private ImageView face, send;
-    private AntigravityApiClient.Cancellable call;
+    private AiApiClient.Cancellable call;
     private String songKey;
 
     LyraSheet(Activity activity, Context ctx) {
@@ -286,7 +286,7 @@ final class LyraSheet {
         chat.setModelId(prefs.getString(MainPrefs.AI_MODEL, SongChatManager.DEFAULT_MODEL));
         chat.setAppState(appState(src));
         final StringBuilder acc = new StringBuilder();
-        call = chat.sendMessage(prompt, web, new AntigravityApiClient.StreamListener() {
+        call = chat.sendMessage(prompt, web, new AiApiClient.StreamListener() {
             @Override
             public void onDelta(String delta) {
                 main.post(() -> {
