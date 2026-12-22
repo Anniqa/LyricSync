@@ -1,6 +1,7 @@
 package com.lyricsync.app.lyrics.util;
 
 import com.lyricsync.app.lyrics.model.LyricsData;
+import com.lyricsync.app.lyrics.nativecore.RustLyricsCore;
 
 import java.util.Iterator;
 import java.util.regex.Pattern;
@@ -8,7 +9,8 @@ import java.util.regex.Pattern;
 /**
  * Final pass over every provider result: drops credit lines ("作词 : …",
  * "Composer: …") and the "Title - Artist" header Kugou/Netease put on line 1,
- * and the ad lines Kugou injects, then rebuilds the interlude markers once. Pure JVM.
+ * and the ad lines Kugou injects, then rebuilds the interlude markers once.
+ * Uses the native Rust zero-regex filter when loaded, with a pure-JVM fallback.
  */
 public final class LyricsCleanup {
 
@@ -17,7 +19,8 @@ public final class LyricsCleanup {
                     + "原唱|翻唱|翻译|翻譯|演唱|歌手|词曲|詞曲|"
                     + "弦乐|弦樂|出品|发行|發行|统筹|統籌|OP|SP|词|詞|曲|"
                     + "lyricist|lyrics by|written by|composer|composed by|producer|produced by|arranger|arranged by|"
-                    + "mixing|mixed by|mastering|recording|vocal producer|vocal produced|vocal directed|remixed by|original)\\s*[:：]",
+                    + "mixing|mixed by|mastering|recording|vocal producer|vocal produced|vocal directed|remixed by|original|"
+                    + "pencipta|lirik oleh|aransemen|produser)\\s*[:：]",
             Pattern.CASE_INSENSITIVE);
     /** Kugou ad lines on cover uploads ("本歌曲翻唱由…提供"). */
     private static final Pattern AD = Pattern.compile("翻唱|未音|酷狗|QQ音乐|网易云|纯音乐，请欣赏|純音樂，請欣賞");
@@ -40,15 +43,20 @@ public final class LyricsCleanup {
     /** Cleans {@code lyrics} in place for the track {@code title}; returns it for chaining. */
     public static LyricsData clean(LyricsData lyrics, String title) {
         if (lyrics == null || lyrics.lines == null) return lyrics;
+        boolean useNative = RustLyricsCore.isAvailable();
         int seen = 0, index = 0;
         for (Iterator<LyricsData.LyricsLine> it = lyrics.lines.iterator(); it.hasNext(); index++) {
             LyricsData.LyricsLine l = it.next();
             if (l.isInterlude) { it.remove(); continue; }
             String t = l.text == null ? "" : l.text.trim();
-            boolean header = seen < HEADER_SCAN && isHeader(t, title);
-            // The opening block lasts until the first real lyric line.
-            boolean leadingCredit = seen == 0 && index < CREDIT_SCAN && LEADING_CREDIT.matcher(t).find();
-            if (t.isEmpty() || header || leadingCredit || CREDIT.matcher(t).find() || AD.matcher(t).find()) {
+            boolean junk;
+            if (useNative) {
+                Boolean res = RustLyricsCore.isJunkLine(t, title == null ? "" : title, seen, index);
+                junk = res != null ? res : isJunkJava(t, title, seen, index);
+            } else {
+                junk = isJunkJava(t, title, seen, index);
+            }
+            if (junk) {
                 it.remove();
                 continue;
             }
@@ -56,6 +64,12 @@ public final class LyricsCleanup {
         }
         LyricsData.insertInterludes(lyrics, 3000);
         return lyrics;
+    }
+
+    private static boolean isJunkJava(String t, String title, int seen, int index) {
+        boolean header = seen < HEADER_SCAN && isHeader(t, title);
+        boolean leadingCredit = seen == 0 && index < CREDIT_SCAN && LEADING_CREDIT.matcher(t).find();
+        return t.isEmpty() || header || leadingCredit || CREDIT.matcher(t).find() || AD.matcher(t).find();
     }
 
     /** "Heat Waves - Glass Animals", "周杰伦 - 晴天": a line naming the song itself. */

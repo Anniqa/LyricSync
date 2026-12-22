@@ -22,6 +22,7 @@ import okhttp3.OkHttpClient;
 public class BetterLyricsProvider implements LyricsProvider {
 
     static final String BASE = "https://api.betterlyrics.org";
+    static final String[] BASES = {BASE, "https://lyrics-api.boidu.dev"};
     private static final Pattern QRC_TITLE = Pattern.compile("\\[ti:([^\\]]*)]");
 
     private final OkHttpClient client;
@@ -42,17 +43,35 @@ public class BetterLyricsProvider implements LyricsProvider {
     @Override
     public LyricsData fetchLyrics(TrackQuery q) throws Exception {
         if (q == null || q.isEmpty() || !q.hasArtist()) return null;
-        String params = params(q);
-        LyricsData ttml = parseTtmlResponse(get(BASE + "/getLyrics?" + params));
-        if (ttml != null && ttml.type == LyricsData.Type.SYLLABLE) return ttml;
-        LyricsData qrc = parseQrcResponse(get(BASE + "/qq/getLyrics?" + params), q);
-        if (qrc != null && (ttml == null || LyricsData.rankOf(qrc.type) > LyricsData.rankOf(ttml.type))) return qrc;
-        return ttml;
+        LyricsData fallback = null;
+        int triedTitles = 0;
+        for (String title : q.titles()) {
+            if (triedTitles >= 2) break;
+            triedTitles++;
+            String params = paramsForTitle(title, q);
+            for (String base : BASES) {
+                LyricsData ttml = parseTtmlResponse(get(base + "/getLyrics?" + params));
+                if (ttml != null && ttml.type == LyricsData.Type.SYLLABLE) return ttml;
+                if (ttml != null && (fallback == null || LyricsData.rankOf(ttml.type) > LyricsData.rankOf(fallback.type))) {
+                    fallback = ttml;
+                }
+            }
+            LyricsData qrc = parseQrcResponse(get(BASE + "/qq/getLyrics?" + params), q);
+            if (qrc != null && qrc.type == LyricsData.Type.SYLLABLE) return qrc;
+            if (qrc != null && (fallback == null || LyricsData.rankOf(qrc.type) > LyricsData.rankOf(fallback.type))) {
+                fallback = qrc;
+            }
+        }
+        return fallback;
     }
 
     /** s/a/al/d: the cache key includes album and duration, so send all four. */
     static String params(TrackQuery q) {
-        StringBuilder sb = new StringBuilder("s=").append(Http.enc(q.title)).append("&a=").append(Http.enc(q.artist));
+        return paramsForTitle(q.title, q);
+    }
+
+    private static String paramsForTitle(String title, TrackQuery q) {
+        StringBuilder sb = new StringBuilder("s=").append(Http.enc(title)).append("&a=").append(Http.enc(q.artist));
         if (!q.album.isEmpty()) sb.append("&al=").append(Http.enc(q.album));
         if (q.durationMs > 0 && !q.fromVideo) sb.append("&d=").append(Math.round(q.durationMs / 1000.0));
         return sb.toString();

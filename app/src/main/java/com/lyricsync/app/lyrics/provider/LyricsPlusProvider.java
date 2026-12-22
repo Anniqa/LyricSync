@@ -41,20 +41,30 @@ public class LyricsPlusProvider implements LyricsProvider {
     @Override
     public LyricsData fetchLyrics(TrackQuery q) throws Exception {
         if (q == null || q.isEmpty() || !q.hasArtist()) return null;
-        StringBuilder query = new StringBuilder("title=").append(Http.enc(q.title))
-                .append("&artist=").append(Http.enc(q.artist));
-        if (!q.album.isEmpty()) query.append("&album=").append(Http.enc(q.album));
-        if (q.durationMs > 0 && !q.fromVideo) query.append("&duration=").append(Math.round(q.durationMs / 1000.0)); // "200.0" hangs the server
-        for (String base : MIRRORS) {
-            try {
-                JsonObject root = Http.obj(Http.getJson(client, base + "/v2/lyrics/get?" + query,
-                        "User-Agent", Http.BROWSER_UA, "X-Client-Package", "LyricSync"));
-                return root == null ? null : parse(root, q); // 404 = not found anywhere
-            } catch (IOException mirrorDown) {
-                // try the next mirror
+        LyricsData fallback = null;
+        int triedTitles = 0;
+        for (String title : q.titles()) {
+            if (triedTitles >= 2) break;
+            triedTitles++;
+            StringBuilder query = new StringBuilder("title=").append(Http.enc(title))
+                    .append("&artist=").append(Http.enc(q.artist));
+            if (!q.album.isEmpty()) query.append("&album=").append(Http.enc(q.album));
+            if (q.durationMs > 0 && !q.fromVideo) query.append("&duration=").append(Math.round(q.durationMs / 1000.0)); // "200.0" hangs the server
+            for (String base : MIRRORS) {
+                try {
+                    JsonObject root = Http.obj(Http.getJson(client, base + "/v2/lyrics/get?" + query,
+                            "User-Agent", Http.BROWSER_UA, "X-Client-Package", "LyricSync"));
+                    if (root == null) break; // 404 for this spelling: try next alias
+                    LyricsData parsed = parse(root, q);
+                    if (parsed != null && parsed.type == LyricsData.Type.SYLLABLE) return parsed;
+                    if (parsed != null && fallback == null) fallback = parsed;
+                    break;
+                } catch (IOException mirrorDown) {
+                    // try the next mirror
+                }
             }
         }
-        return null;
+        return fallback;
     }
 
     /** Package-private: a captured /v2/lyrics/get response → lyrics, or null (wrong song or empty). */

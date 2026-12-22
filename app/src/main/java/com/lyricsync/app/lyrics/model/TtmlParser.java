@@ -1,5 +1,7 @@
 package com.lyricsync.app.lyrics.model;
 
+import com.lyricsync.app.lyrics.nativecore.RustLyricsCore;
+
 import org.xml.sax.Attributes;
 import org.xml.sax.InputSource;
 import org.xml.sax.helpers.DefaultHandler;
@@ -12,7 +14,7 @@ import javax.xml.parsers.SAXParserFactory;
 
 /**
  * Apple Music style TTML ({@code <p>} line, {@code <span begin end>} syllable) → LyricsData.
- * Pure JVM: SAX from javax.xml, built into both Android and the JDK.
+ * Uses the native Rust streaming XML parser when loaded, with a pure-JVM SAX fallback.
  *
  * <ul>
  *   <li>{@code itunes:timing="Word"} → SYLLABLE; {@code "Line"}, or lines with no timed
@@ -30,6 +32,10 @@ public final class TtmlParser {
     public static LyricsData parse(String ttml) {
         LyricsData out = new LyricsData(LyricsData.Type.SYLLABLE);
         if (ttml == null || ttml.trim().isEmpty()) return asLine(out);
+        if (RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(ttml, RustLyricsCore.FMT_TTML);
+            if (nativeOut != null) return nativeOut;
+        }
         Reader reader = new Reader(out);
         try {
             SAXParserFactory f = SAXParserFactory.newInstance();

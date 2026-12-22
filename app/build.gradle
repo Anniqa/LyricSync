@@ -53,8 +53,15 @@ android {
     // app/src/local/ (git-ignored) may override resources for personal builds, e.g. a mascot
     // picture that must not be published. CI has no such folder and uses the built-in art.
     sourceSets {
+        main.jniLibs.srcDirs += "${buildDir}/rustJniLibs"
         debug.res.srcDirs += 'src/local/res'
         release.res.srcDirs += 'src/local/res'
+    }
+
+    testOptions {
+        unitTests.all {
+            systemProperty 'java.library.path', "${buildDir}/rustHostLib"
+        }
     }
 
     compileOptions {
@@ -69,6 +76,25 @@ android {
             outputFileName = "LyricSync-v${variant.versionName}${suffix}.apk"
         }
     }
+}
+
+def skipRustBuild = project.hasProperty('skipRustBuild') && project.property('skipRustBuild').toString().toBoolean()
+tasks.register('buildRustCore', Exec) {
+    description = 'Builds zero-dependency Rust native lyrics core (liblyricsync_core.so) for Android ABIs and host JVM tests.'
+    group = 'build'
+    onlyIf { !skipRustBuild }
+    workingDir rootDir
+    commandLine 'bash', "${rootDir}/scripts/build-rust.sh"
+    inputs.dir("${rootDir}/rust-core/src")
+    inputs.file("${rootDir}/rust-core/Cargo.toml")
+    inputs.file("${rootDir}/rust-core/exports.map")
+    inputs.file("${rootDir}/scripts/build-rust.sh")
+    outputs.dir("${buildDir}/rustJniLibs")
+    outputs.dir("${buildDir}/rustHostLib")
+}
+
+tasks.named('preBuild') {
+    dependsOn 'buildRustCore'
 }
 
 dependencies {
