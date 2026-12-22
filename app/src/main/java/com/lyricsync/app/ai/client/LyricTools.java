@@ -3,8 +3,8 @@ package com.lyricsync.app.ai.client;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolCallback;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolResult;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolCallback;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolResult;
 import com.lyricsync.app.ai.tools.ToolArgs;
 import com.lyricsync.app.renderer.AnimStyleDef;
 

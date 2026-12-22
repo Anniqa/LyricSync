@@ -7,8 +7,8 @@ import java.util.Locale;
 import okhttp3.HttpUrl;
 
 /**
- * Which backend answers the AI: Google Antigravity (default) or any OpenAI-compatible
- * API (DeepSeek, River, OpenRouter, a local server…), ChatGPT sign-in (Codex), and which engine answers
+ * Which backend answers Lyra AI requests: ChatGPT sign-in (Codex) or any OpenAI-compatible
+ * API (DeepSeek, River, OpenRouter, OpenAI, a local Ollama server…), plus Exa for
  * {@code web_search}. Settings live in the shared "lyricsync" prefs; keys are never logged.
  */
 public final class AiProvider {
@@ -20,15 +20,13 @@ public final class AiProvider {
     public static final String PREF_MODEL = "pref_ai_custom_model";
     public static final String PREF_EFFORT = "pref_ai_custom_effort";
     public static final String PREF_EXA_KEY = "pref_exa_api_key";
-    /** Which provider answers: "" Google, {@link #ACTIVE_CODEX}, or a saved profile id. */
+    /** Active provider: {@link #ACTIVE_CODEX}, a saved profile id, or "" when none is selected. */
     public static final String PREF_ACTIVE = "pref_ai_active_profile";
     public static final String ACTIVE_CODEX = "codex";
     public static final String PREF_CODEX_MODEL = "pref_codex_model";
     public static final String PREF_CODEX_EFFORT = "pref_codex_effort";
     public static final String CODEX_BASE_URL = "https://chatgpt.com/backend-api/codex";
-    public static final String PREF_EXA_FIRST = "pref_web_search_exa_first";
 
-    public static final String ENGINE_GEMINI = "gemini";
     public static final String ENGINE_EXA = "exa";
 
     /** Snapshot of the provider settings for one request. */
@@ -38,19 +36,17 @@ public final class AiProvider {
         public final String apiKey;
         public final String model;
         public final String exaKey;
-        public final boolean exaFirst;
         /** ChatGPT sign-in (Codex Responses API) instead of an OpenAI-compatible key. */
         public final boolean codex;
         /** Reasoning effort to request ("low", "medium", "high", …); "" = the model's default. */
         public final String effort;
 
-        public Settings(boolean customEnabled, String baseUrl, String apiKey, String model,
-                        String exaKey, boolean exaFirst) {
-            this(customEnabled, baseUrl, apiKey, model, exaKey, exaFirst, false, "");
+        public Settings(boolean customEnabled, String baseUrl, String apiKey, String model, String exaKey) {
+            this(customEnabled, baseUrl, apiKey, model, exaKey, false, "");
         }
 
         public Settings(boolean customEnabled, String baseUrl, String apiKey, String model,
-                        String exaKey, boolean exaFirst, boolean codex, String effort) {
+                        String exaKey, boolean codex, String effort) {
             this.codex = codex;
             this.effort = trim(effort).toLowerCase(Locale.ROOT);
             this.customEnabled = customEnabled;
@@ -58,26 +54,24 @@ public final class AiProvider {
             this.apiKey = trim(apiKey);
             this.model = trim(model);
             this.exaKey = trim(exaKey);
-            this.exaFirst = exaFirst;
         }
 
-        /** The custom provider is on and has what a request needs (the key may be empty for local servers). */
+        /** The configured provider is active and has what a request needs (key may be empty for local servers). */
         public boolean customReady() {
             return customEnabled && !baseUrl.isEmpty() && !model.isEmpty();
         }
     }
 
     public static Settings read(SharedPreferences p) {
-        if (p == null) return new Settings(false, "", "", "", "", false);
+        if (p == null) return new Settings(false, "", "", "", "");
         boolean on = p.getBoolean(PREF_CUSTOM_ENABLED, false);
         String exa = p.getString(PREF_EXA_KEY, "");
-        boolean exaFirst = p.getBoolean(PREF_EXA_FIRST, false);
         if (on && ACTIVE_CODEX.equals(p.getString(PREF_ACTIVE, ""))) {
-            return new Settings(true, CODEX_BASE_URL, "", p.getString(PREF_CODEX_MODEL, ""), exa, exaFirst,
+            return new Settings(true, CODEX_BASE_URL, "", p.getString(PREF_CODEX_MODEL, ""), exa,
                     true, p.getString(PREF_CODEX_EFFORT, ""));
         }
         return new Settings(on, p.getString(PREF_BASE_URL, ""), p.getString(PREF_API_KEY, ""),
-                p.getString(PREF_MODEL, ""), exa, exaFirst, false, p.getString(PREF_EFFORT, ""));
+                p.getString(PREF_MODEL, ""), exa, false, p.getString(PREF_EFFORT, ""));
     }
 
     /**
@@ -102,16 +96,9 @@ public final class AiProvider {
         return "/".equals(url.encodedPath()) ? s + "/v1" : s;
     }
 
-    /**
-     * The engine for {@code web_search}: Gemini grounding needs a Google sign-in, Exa needs
-     * a key. The preferred one is used when it can run, else the other; null when neither can.
-     */
-    public static String searchEngine(Settings s, boolean googleSignedIn) {
-        boolean exa = s != null && !s.exaKey.isEmpty();
-        boolean preferExa = s != null && s.exaFirst;
-        if (preferExa && exa) return ENGINE_EXA;
-        if (googleSignedIn) return ENGINE_GEMINI;
-        return exa ? ENGINE_EXA : null;
+    /** Returns {@link #ENGINE_EXA} when an Exa API key is set, else null. */
+    public static String searchEngine(Settings s) {
+        return s != null && !s.exaKey.isEmpty() ? ENGINE_EXA : null;
     }
 
     /** "deepseek-ai/DeepSeek-V4.1-Flash" → "DeepSeek-V4.1-Flash", for small badges. */

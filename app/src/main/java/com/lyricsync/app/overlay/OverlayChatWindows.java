@@ -318,8 +318,10 @@ final class OverlayChatWindows {
                                         .apply();
                             }
                             Haptics.tick(v);
+                            com.lyricsync.app.ui.LyraFace.poke(bubbleFace());
                         } else if (event.getActionMasked() == MotionEvent.ACTION_UP) {
                             Haptics.confirm(v);
+                            com.lyricsync.app.ui.LyraFace.poke(bubbleFace());
                             showChat();
                         }
                         return true;

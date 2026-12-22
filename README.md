@@ -38,7 +38,7 @@ apart in the places where lyrics matter most:
   each syllable, and a translation under each line, so you can sing along and understand it at the same time.
 - **Doing something else.** The overlay floats over any app: a game, a chat, the browser. You do not have to keep
   the player open to follow the song.
-- **Lyrics that are wrong or missing.** Instead of one source, LyricSync asks six and keeps the best timing it finds.
+- **Lyrics that are wrong or missing.** Instead of one source, LyricSync asks nine and keeps the best timing it finds.
   When they are all wrong, you can paste your own, or ask Lyra to fix the timing for you.
 
 ## What it does
@@ -101,28 +101,32 @@ playing and the lyrics on screen, and she can act on them, not just talk about t
 
 Lyra uses an AI provider you choose. Nothing is built in and nothing is paid for on your behalf.
 
-## Lyrics sources
+## Lyrics sources & Rust native engine
 
-LyricSync asks several sources and keeps the best result: word-by-word timing first, then line-synced, then plain
-text. Results are cached on the phone, so a song you have played before loads instantly and works offline.
+LyricSync parses all lyric formats (TTML, QRC, KRC including XOR+zlib decryption, YRC, Musixmatch RichSync, Enhanced LRC, LRC with `[offset:]`) and scores search candidates inside a zero-dependency native **Rust** library (`rust-core/` → `liblyricsync_core.so`, ~267–432 KB stripped per ABI) with multi-script folding (diacritics, Katakana↔Hiragana, Traditional↔Simplified CJK) and fuzzy matching.
+
+Before querying, noisy or incomplete player metadata (such as YouTube videos or missing album/duration tags) is enriched via fast parallel iTunes & Deezer lookups, then LyricSync races all nine sources and keeps the best word-by-word timing it finds. Results are cached on the phone, so songs you have played before load instantly and work offline.
 
 | Source | What it gives |
 |---|---|
 | Spicy Lyrics | Word-by-word timing. Needs a free key, see below. |
-| Better Lyrics | Apple Music lyrics with syllable timing, background vocals and duets; QQ Music as a fallback |
-| LyricsPlus | Apple Music, QQ Music, Musixmatch and Deezer timelines |
-| Kugou | Word-by-word, with a large catalogue of Asian and Indonesian music |
-| Netease | Word-by-word or line-synced |
+| Apple Music | Free Apple Music TTML syllable timing + background vocals via iTunes track ID resolution |
+| Better Lyrics (+ Boidu mirror) | Apple Music TTML syllable timing, background vocals and duets; QQ Music QRC fallback |
+| LyricsPlus | Apple Music, QQ Music, Musixmatch and Deezer syllable timelines |
+| Musixmatch | Word-by-word RichSync and synced LRC subtitles |
+| Kugou | Word-by-word KRC (decrypted & parsed natively in Rust), strong on Asian and Indonesian music |
+| QQ Music | Direct QQ Music QRC/LRC catalogue |
+| Netease | Word-by-word YRC or line-synced LRC |
 | LRCLIB | Open, community-made line-synced lyrics |
 
 <details>
-<summary><b>Adding a Spicy Lyrics key (recommended)</b></summary>
+<summary><b>Adding a Spicy Lyrics key (optional)</b></summary>
 
 1. Open [developers.spicylyrics.org](https://developers.spicylyrics.org/) and sign in.
 2. Create an app and copy its publishable key (`sl_pk_…`).
 3. In LyricSync, open **Syllable Lyrics API → Set key** and paste it.
 
-Without a key, everything still works; lyrics come from the other five sources.
+Without a key, everything still works; word-by-word lyrics come from the other eight free sources.
 
 </details>
 
@@ -141,24 +145,25 @@ Lyra and AI translation need one AI provider, chosen in the app:
 
 | Provider | How you connect |
 |---|---|
-| Google Antigravity | Sign in with your Google account |
 | ChatGPT (Codex) | Sign in with your ChatGPT account |
-| Any OpenAI-compatible API | A base URL and an API key |
+| Any OpenAI-compatible API | A base URL and an API key (DeepSeek, OpenRouter, OpenAI, Ollama…) |
 
 For Lyra's web search, add an [Exa](https://dashboard.exa.ai) API key.
 
 ## Your data
 
-LyricSync has no account, no analytics and no ads. It talks only to the lyrics sources above, to Spotify's public
-search (to match the song to the right track before asking for lyrics), to Google Translate when you turn translation
-on, and to the AI provider you set up. Keys and sign-ins stay on your phone; none are included in the app or in this
-repository.
+LyricSync has no account, no analytics and no ads. It talks only to the lyrics sources above, to Spotify/iTunes/Deezer public search (to match the song to the right track before asking for lyrics), to Google Translate when you turn translation on, and to the AI provider you set up. Keys and sign-ins stay on your phone; none are included in the app or in this repository.
 
 ## Building from source
 
+Requires JDK 17+, Android SDK + NDK 27, and Rust (`rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`):
+
 ```sh
+cargo test --manifest-path rust-core/Cargo.toml
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
+
+(Pass `-PskipRustBuild=true` to Gradle to build with the pure-JVM fallback without a Rust/NDK toolchain.)
 
 To build a Spicy Lyrics key into the app, put `spicy.client.key=sl_pk_…` in `local.properties` or set the
 `SPICY_CLIENT_KEY` environment variable (a repository secret on GitHub Actions).
@@ -172,8 +177,9 @@ own runners are unavailable.
 LyricSync is free software under the [GPL-3.0](LICENSE). It is not affiliated with Spotify, YouTube, Apple, or any
 lyrics provider.
 
-Lyra's face uses DeepSeek-chan chibi stickers from the community archive
-[lmy414/ai-girl-stickers](https://github.com/lmy414/ai-girl-stickers), marked CC0 by their submitters.
+Lyra's animated DeepSeek-chan face uses layered whale-maid artwork and facial expression sheets from
+[kenq1145/deepSeek-pet](https://github.com/kenq1145/deepSeek-pet) (MIT License, Copyright (c) 2026 Jiaming Qian),
+driven natively at 60 fps with blinking, hair/ear physics, music groove, and lip-sync.
 DeepSeek-chan is a fan character, not an official DeepSeek mascot, and LyricSync is not affiliated with DeepSeek.
 To have an image credited or removed, open an issue.
 

@@ -82,6 +82,7 @@ public final class LyricsActivity extends Activity {
     private int accent = 0xFF1ED760;
     private CoverDiscView cover;
     private ImageView backdrop;
+    private ImageView lyraFace;
     private PlayPauseButton play;
     /** After a tap the player needs a moment to report the new state; until then the button shows the tap. */
     private long playPendingUntil;
@@ -158,9 +159,11 @@ public final class LyricsActivity extends Activity {
         };
         findViewById(R.id.lyrics_chip_search).setOnClickListener(searchLyrics);
         findViewById(R.id.lyrics_empty_search).setOnClickListener(searchLyrics);
-        com.lyricsync.app.ui.LyraFace.set(findViewById(R.id.lyrics_lyra_face), com.lyricsync.app.ui.LyraFace.PROUD);
+        lyraFace = findViewById(R.id.lyrics_lyra_face);
+        com.lyricsync.app.ui.LyraFace.set(lyraFace, com.lyricsync.app.ui.LyraFace.PROUD);
         findViewById(R.id.lyrics_ask_lyra).setOnClickListener(v -> {
             Haptics.tick(v);
+            com.lyricsync.app.ui.LyraFace.poke(lyraFace);
             lyra.show();
         });
         scroller = new SpringScroller(scroll);
@@ -316,6 +319,13 @@ public final class LyricsActivity extends Activity {
             View v = lines.getChildAt(active);
             if (v != null) scroller.followView(v, dt);
         }
+        if (active != lastActive && active >= 0 && source.isPlaying()
+                && shown.lines != null && active < shown.lines.size()) {
+            LyricsData.LyricsLine cur = shown.lines.get(active);
+            if (!cur.isInterlude) {
+                com.lyricsync.app.ui.LyraFace.onLyricLine(lyraFace, cur.text);
+            }
+        }
         lastActive = active;
     }
 
@@ -332,9 +342,13 @@ public final class LyricsActivity extends Activity {
                 : getString(R.string.lyrics_full_combo, m.displayName, e.displayName));
 
         LyricsData lyrics = source.lyrics();
+        boolean hasLyrics = lyrics != null && lyrics.lines != null && !lyrics.lines.isEmpty();
+        int mood = track == null ? com.lyricsync.app.ui.LyraFace.SLEEPY
+                : (hasLyrics ? com.lyricsync.app.ui.LyraFace.PROUD : com.lyricsync.app.ui.LyraFace.ANNOYED);
+        com.lyricsync.app.ui.LyraFace.set(lyraFace, mood);
         updateChips(lyrics);
         updateTimelineLines(lyrics);
-        if (lyrics == null || lyrics.lines == null || lyrics.lines.isEmpty()) {
+        if (!hasLyrics) {
             lines.removeAllViews();
             lineViews.clear();
             boolean loading = standalone != null && standalone.isLoading();
@@ -440,6 +454,7 @@ public final class LyricsActivity extends Activity {
         boolean playing = source.isPlaying();
         timeline.setPlaying(playing);
         cover.setPlaying(playing);
+        com.lyricsync.app.ui.LyraFace.setPlaying(lyraFace, playing);
         if (System.currentTimeMillis() >= playPendingUntil && playing != play.isPlaying()) {
             play.setPlaying(playing, true);
         }

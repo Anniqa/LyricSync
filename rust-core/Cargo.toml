@@ -1,0 +1,20 @@
+[package]
+name = "lyricsync_core"
+version = "1.0.0"
+edition = "2021"
+description = "Ultra-small zero-dependency Rust native lyrics parser, KRC decryptor, and multi-script track matcher for LyricSync"
+
+[lib]
+name = "lyricsync_core"
+crate-type = ["cdylib", "rlib"]
+
+# Zero external dependencies to keep stripped Android .so binaries tiny (~70-120 KB per ABI)
+# and ensure fast, reproducible offline compilation.
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

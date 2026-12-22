@@ -4,8 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.lyricsync.app.ai.auth.AntigravityAuthManager;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.model.AiChatMessage;
 import com.lyricsync.app.lyrics.model.LyricsData;
 
@@ -54,21 +53,21 @@ public class AiTranslationServiceTest {
     }
 
     @Test
-    public void signedOutGoesStraightToGoogle() {
-        FakeApi api = new FakeApi("{}");
+    public void unconfiguredProviderGoesStraightToGoogle() {
+        FakeApi api = new FakeApi("{}", false);
         FakeGoogle google = new FakeGoogle();
-        service(api, google, false, 1000).translateLyrics(lines("hi"), "id", new Result());
+        service(api, google, 1000).translateLyrics(lines("hi"), "id", new Result());
         assertEquals(0, api.calls);
         assertEquals(1, google.calls);
     }
 
     @Test
     public void aiAnswerIsUsedAndGoogleIsNot() {
-        FakeApi api = new FakeApi("{\"sourceLanguage\":\"en\",\"lines\":[{\"id\":0,\"text\":\"halo\"}]}");
+        FakeApi api = new FakeApi("{\"sourceLanguage\":\"en\",\"lines\":[{\"id\":0,\"text\":\"halo\"}]}", true);
         FakeGoogle google = new FakeGoogle();
         Result result = new Result();
         List<LyricsData.LyricsLine> l = lines("hello");
-        service(api, google, true, 1000).translateLyrics(l, "id", result);
+        service(api, google, 1000).translateLyrics(l, "id", result);
         assertEquals(1, result.successes);
         assertEquals("halo", l.get(0).translation);
         assertEquals(0, google.calls);
@@ -76,36 +75,36 @@ public class AiTranslationServiceTest {
 
     @Test
     public void errorOrUnusableAnswerFallsBackOnce() {
-        FakeApi api = new FakeApi(null);
+        FakeApi api = new FakeApi(null, true);
         api.error = new IOException("down");
         FakeGoogle google = new FakeGoogle();
-        service(api, google, true, 1000).translateLyrics(lines("hi"), "id", new Result());
+        service(api, google, 1000).translateLyrics(lines("hi"), "id", new Result());
         assertEquals(1, google.calls);
 
         FakeGoogle google2 = new FakeGoogle();
-        service(new FakeApi("no json"), google2, true, 1000).translateLyrics(lines("hi"), "id", new Result());
+        service(new FakeApi("no json", true), google2, 1000).translateLyrics(lines("hi"), "id", new Result());
         assertEquals(1, google2.calls);
     }
 
     @Test
     public void timeoutCancelsTheCallAndFallsBack() throws Exception {
-        FakeApi api = new FakeApi(null);
+        FakeApi api = new FakeApi(null, true);
         api.hold = true;
         FakeGoogle google = new FakeGoogle();
-        service(api, google, true, 50).translateLyrics(lines("hi"), "id", new Result());
+        service(api, google, 50).translateLyrics(lines("hi"), "id", new Result());
         assertTrue(google.called.await(2, TimeUnit.SECONDS));
         assertTrue(api.handle.cancelled);
     }
 
     @Test
     public void lateAnswerOfASupersededRequestIsIgnored() {
-        FakeApi api = new FakeApi(null);
+        FakeApi api = new FakeApi(null, true);
         api.hold = true;
         FakeGoogle google = new FakeGoogle();
-        AiTranslationService s = service(api, google, true, 1000);
+        AiTranslationService s = service(api, google, 1000);
         Result first = new Result();
         s.translateLyrics(lines("old"), "id", first);
-        AntigravityApiClient.CompletionCallback stale = api.callback;
+        AiApiClient.CompletionCallback stale = api.callback;
         s.translateLyrics(lines("new"), "id", new Result());
         stale.onComplete("{\"lines\":[{\"id\":0,\"text\":\"lama\"}]}", null, 0, 0);
         assertEquals(0, first.successes);
@@ -113,22 +112,14 @@ public class AiTranslationServiceTest {
         assertEquals(0, google.calls);
     }
 
-    // ── helpers ──
-
     private static List<LyricsData.LyricsLine> lines(String... texts) {
         List<LyricsData.LyricsLine> l = new ArrayList<>();
         for (int i = 0; i < texts.length; i++) l.add(new LyricsData.LyricsLine(i * 1000L, i * 1000L + 900, texts[i]));
         return l;
     }
 
-    private static AiTranslationService service(FakeApi api, FakeGoogle google, boolean signedIn, long timeoutMs) {
-        AntigravityAuthManager auth = new AntigravityAuthManager((android.content.SharedPreferences) null) {
-            @Override
-            public boolean isAuthenticated() {
-                return signedIn;
-            }
-        };
-        return new AiTranslationService(null, auth, api, google, timeoutMs, null);
+    private static AiTranslationService service(FakeApi api, FakeGoogle google, long timeoutMs) {
+        return new AiTranslationService(null, api, google, timeoutMs, null);
     }
 
     private static final class Result implements GoogleTranslateService.TranslationCallback {
@@ -162,7 +153,7 @@ public class AiTranslationServiceTest {
         public synchronized void cancel() {}
     }
 
-    private static final class Handle implements AntigravityApiClient.Cancellable {
+    private static final class Handle implements AiApiClient.Cancellable {
         volatile boolean cancelled;
 
         @Override
@@ -176,17 +167,24 @@ public class AiTranslationServiceTest {
         }
     }
 
-    private static final class FakeApi extends AntigravityApiClient {
+    private static final class FakeApi extends AiApiClient {
         final String answer;
+        final boolean authed;
         Exception error;
         boolean hold;
         int calls;
         Handle handle;
         CompletionCallback callback;
 
-        FakeApi(String answer) {
+        FakeApi(String answer, boolean authed) {
             super(null, null);
             this.answer = answer;
+            this.authed = authed;
+        }
+
+        @Override
+        public boolean isAuthenticated() {
+            return authed;
         }
 
         @Override

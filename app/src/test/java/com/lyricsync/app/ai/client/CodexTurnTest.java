@@ -45,7 +45,7 @@ public class CodexTurnTest {
 
     @Test
     public void toolCallRunsAndOutputIsSentBack() throws InterruptedException {
-        AntigravityApiClientToolLoopTest.MultiTurnMockInterceptor server = new AntigravityApiClientToolLoopTest.MultiTurnMockInterceptor();
+        AiApiClientToolLoopTest.MultiTurnMockInterceptor server = new AiApiClientToolLoopTest.MultiTurnMockInterceptor();
         server.enqueueSseResponse(
                 "event: response.output_item.done\ndata: {\"type\":\"response.output_item.done\",\"item\":{\"type\":\"function_call\","
                         + "\"id\":\"fc_1\",\"call_id\":\"call_1\",\"name\":\"control_playback\",\"arguments\":\"{\\\"action\\\":\\\"pause\\\"}\",\"status\":\"completed\"}}\n\n"
@@ -54,15 +54,15 @@ public class CodexTurnTest {
                 "data: {\"type\":\"response.output_text.delta\",\"delta\":\"Done.\"}\n\n"
                         + "data: {\"type\":\"response.completed\",\"response\":{\"usage\":{\"input_tokens\":170,\"output_tokens\":3}}}\n\n");
         OkHttpClient http = new OkHttpClient.Builder().addInterceptor(server).build();
-        AntigravityApiClient client = new AntigravityApiClient(null, http, new AntigravityApiClientToolLoopTest.FakeToolExecutor());
+        AiApiClient client = new AiApiClient(http, new AiApiClientToolLoopTest.FakeToolExecutor());
         List<String> calls = new ArrayList<>();
-        client.setLyricActionDelegate(new AntigravityApiClientToolLoopTest.RecordingDelegate(calls));
-        AiProvider.Settings codex = new AiProvider.Settings(true, AiProvider.CODEX_BASE_URL, "", "gpt-6-luna", "", false, true, "low");
+        client.setLyricActionDelegate(new AiApiClientToolLoopTest.RecordingDelegate(calls));
+        AiProvider.Settings codex = new AiProvider.Settings(true, AiProvider.CODEX_BASE_URL, "", "gpt-6-luna", "", true, "low");
 
         CountDownLatch done = new CountDownLatch(1);
         AtomicReference<String> text = new AtomicReference<>();
         CodexTurn turn = new CodexTurn(client, ready -> ready.onToken("tok", "acct"), codex,
-                Arrays.asList(AiChatMessage.user("pause")), false, new AntigravityApiClient.StreamListener() {
+                Arrays.asList(AiChatMessage.user("pause")), false, new AiApiClient.StreamListener() {
             @Override public void onDelta(String d) {}
             @Override public void onToolExecuting(String n, String a) {}
             @Override public void onToolCompleted(String n, int c, boolean e) {}

@@ -13,7 +13,7 @@ public class ExaSearchTest {
 
     @Test
     public void resultsBecomeSourcesWithHighlights() {
-        AntigravityToolExecutor.ToolResult r = ExaSearch.parse("song meaning", "{\"results\":["
+        AiToolExecutor.ToolResult r = ExaSearch.parse("song meaning", "{\"results\":["
                 + "{\"title\":\"Interview\",\"url\":\"https://a.com/x\",\"publishedDate\":\"2026-01-02T00:00:00Z\",\"highlights\":[\"It is about loss.\",\"Written in 2006.\"]},"
                 + "{\"title\":\"\",\"url\":\"https://b.com\",\"text\":\"Body text\"},"
                 + "{\"title\":\"no url\"}]}");

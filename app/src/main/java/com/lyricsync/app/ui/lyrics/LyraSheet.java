@@ -24,7 +24,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.lyricsync.app.R;
 import com.lyricsync.app.ai.client.AiClients;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.client.MainThreadLyricActionRouter;
 import com.lyricsync.app.ai.service.SongChatManager;
 import com.lyricsync.app.ai.util.CleanMarkdownFormatter;
@@ -70,7 +70,7 @@ final class LyraSheet {
 
     private final Activity activity;
     private final Context ctx;
-    private final AntigravityApiClient ai;
+    private final AiApiClient ai;
     private final SongChatManager chat;
     private final SharedPreferences prefs;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -80,7 +80,7 @@ final class LyraSheet {
     private NestedScrollView scroll;
     private EditText input;
     private ImageView face, send;
-    private AntigravityApiClient.Cancellable call;
+    private AiApiClient.Cancellable call;
     private String songKey;
 
     LyraSheet(Activity activity, Context ctx) {
@@ -114,6 +114,7 @@ final class LyraSheet {
         scroll = root.findViewById(R.id.lyra_scroll);
         input = root.findViewById(R.id.lyra_input);
         face = root.findViewById(R.id.lyra_face);
+        com.lyricsync.app.ui.LyraFace.makeInteractive(face);
         send = root.findViewById(R.id.lyra_send);
         send.setOnClickListener(v -> submit());
         input.setOnEditorActionListener((v, id, e) -> {
@@ -129,6 +130,8 @@ final class LyraSheet {
             messages.removeAllViews();
             root.findViewById(R.id.lyra_intro).setVisibility(View.VISIBLE);
             setBusy(false);
+            FloatingOverlayService.LyricsSource cur = ctx.source();
+            if (cur != null) syncSong(cur);
             renderQuick(null);
         });
 
@@ -176,7 +179,10 @@ final class LyraSheet {
         else if (!has) greet.setText(activity.getString(R.string.ai_greeting_no_lyrics, title));
         else if (StandaloneLyricsSource.nonLatin(l)) greet.setText(activity.getString(R.string.ai_greeting_non_latin, title));
         else greet.setText(activity.getString(R.string.lyra_full_greeting, title));
-        com.lyricsync.app.ui.LyraFace.set(face, has ? com.lyricsync.app.ui.LyraFace.PROUD : com.lyricsync.app.ui.LyraFace.ANNOYED);
+        int mood = title.isEmpty() ? com.lyricsync.app.ui.LyraFace.SLEEPY
+                : (has ? com.lyricsync.app.ui.LyraFace.PROUD : com.lyricsync.app.ui.LyraFace.ANNOYED);
+        com.lyricsync.app.ui.LyraFace.set(face, mood);
+        com.lyricsync.app.ui.LyraFace.setPlaying(face, src.isPlaying());
     }
 
     // ── quick asks ──────────────────────────────────────────────────────────────
@@ -280,12 +286,13 @@ final class LyraSheet {
         chat.setModelId(prefs.getString(MainPrefs.AI_MODEL, SongChatManager.DEFAULT_MODEL));
         chat.setAppState(appState(src));
         final StringBuilder acc = new StringBuilder();
-        call = chat.sendMessage(prompt, web, new AntigravityApiClient.StreamListener() {
+        call = chat.sendMessage(prompt, web, new AiApiClient.StreamListener() {
             @Override
             public void onDelta(String delta) {
                 main.post(() -> {
                     acc.append(delta);
                     reply.setAlpha(1f);
+                    com.lyricsync.app.ui.LyraFace.pulseTalk(face, delta);
                     CleanMarkdownFormatter.applyMarkdown(reply, FollowUps.visible(acc.toString()), true);
                     scrollToEnd();
                 });
@@ -320,6 +327,7 @@ final class LyraSheet {
                     setBusy(false);
                     reply.setAlpha(1f);
                     reply.setText(e != null && e.getMessage() != null ? e.getMessage() : s(R.string.lyra_full_error));
+                    com.lyricsync.app.ui.LyraFace.set(face, com.lyricsync.app.ui.LyraFace.ERROR);
                     renderQuick(null);
                 });
             }

@@ -1,5 +1,11 @@
 package com.lyricsync.app.lyrics.model;
 
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.lyricsync.app.lyrics.nativecore.RustLyricsCore;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.util.ArrayList;
@@ -9,13 +15,15 @@ import java.util.regex.Pattern;
 import java.util.zip.InflaterInputStream;
 
 /**
- * Parsers for the lyric formats the providers return. Pure JVM.
+ * Parsers for the lyric formats the providers return. Delegates to the native Rust
+ * engine ({@link RustLyricsCore}) when available, with a pure-JVM fallback.
  * <ul>
  *   <li>YRC (Netease): {@code [lineStart,dur](wordStart,dur,0)word…} — absolute word times</li>
  *   <li>KRC (Kugou, XOR+zlib encrypted): {@code [lineStart,dur]<offset,dur,0>word…} — offsets</li>
  *   <li>QRC (QQ Music): {@code [lineStart,dur]word(start,dur)…} — text before its absolute time,
  *       usually inside an XML envelope ({@code LyricContent="…"})</li>
- *   <li>LRC: {@code [mm:ss.xx]line}, repeated tags allowed — line-synced</li>
+ *   <li>RichSync (Musixmatch): JSON lines with per-syllable {@code c}/{@code o} offsets</li>
+ *   <li>LRC: {@code [mm:ss.xx]line}, repeated tags &amp; {@code [offset:]} allowed — line-synced</li>
  * </ul>
  * A word-timed format with no usable word lines falls back to LINE.
  */
@@ -38,6 +46,10 @@ public final class SyllableLyricsParser {
     /** Kugou KRC: optional "krc1" magic, XOR with the fixed key, then zlib. */
     public static byte[] decryptKrc(byte[] raw) throws Exception {
         if (raw == null || raw.length < 4) throw new IllegalArgumentException("KRC payload too short");
+        if (RustLyricsCore.isAvailable()) {
+            byte[] dec = RustLyricsCore.decryptKrc(raw);
+            if (dec != null) return dec;
+        }
         int off = raw[0] == 'k' && raw[1] == 'r' && raw[2] == 'c' && raw[3] == '1' ? 4 : 0;
         byte[] x = new byte[raw.length - off];
         for (int i = 0; i < x.length; i++) x[i] = (byte) (raw[i + off] ^ KRC_KEY[i % KRC_KEY.length]);
@@ -50,11 +62,72 @@ public final class SyllableLyricsParser {
     }
 
     public static LyricsData parseYrc(String raw) {
+        if (raw != null && RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw, RustLyricsCore.FMT_YRC);
+            if (nativeOut != null) return nativeOut;
+        }
         return parseWordTimed(raw, YRC_WORD, false);
     }
 
     public static LyricsData parseKrc(String raw) {
+        if (raw != null && RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw, RustLyricsCore.FMT_KRC);
+            if (nativeOut != null) return nativeOut;
+        }
         return parseWordTimed(raw, KRC_WORD, true);
+    }
+
+    /** Musixmatch RichSync JSON array → SYLLABLE LyricsData (Rust-first with Gson fallback). */
+    public static LyricsData parseRichSync(String raw) {
+        LyricsData lyrics = new LyricsData(LyricsData.Type.SYLLABLE);
+        if (raw == null || raw.trim().isEmpty()) return asLine(lyrics);
+        if (RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw, RustLyricsCore.FMT_RICHSYNC);
+            if (nativeOut != null) return nativeOut;
+        }
+        try {
+            JsonElement root = JsonParser.parseString(raw);
+            if (!root.isJsonArray()) return asLine(lyrics);
+            for (JsonElement el : root.getAsJsonArray()) {
+                if (!el.isJsonObject()) continue;
+                JsonObject obj = el.getAsJsonObject();
+                if (!obj.has("ts")) continue;
+                long lineStart = Math.round(obj.get("ts").getAsDouble() * 1000.0);
+                long lineEnd = obj.has("te") ? Math.round(obj.get("te").getAsDouble() * 1000.0) : lineStart + 3000;
+                String fallback = obj.has("x") && !obj.get("x").isJsonNull() ? obj.get("x").getAsString() : "";
+                SyllableLine syl = new SyllableLine();
+                if (obj.has("l") && obj.get("l").isJsonArray()) {
+                    JsonArray arr = obj.getAsJsonArray("l");
+                    for (int i = 0; i < arr.size(); i++) {
+                        JsonObject tok = arr.get(i).getAsJsonObject();
+                        String c = tok.has("c") && !tok.get("c").isJsonNull() ? tok.get("c").getAsString() : "";
+                        long off = tok.has("o") ? Math.round(tok.get("o").getAsDouble() * 1000.0) : 0;
+                        if (c.trim().isEmpty()) {
+                            if (!c.isEmpty()) syl.space(false);
+                            continue;
+                        }
+                        long ws = lineStart + off;
+                        long we = lineEnd;
+                        if (i + 1 < arr.size()) {
+                            JsonObject nxt = arr.get(i + 1).getAsJsonObject();
+                            long nxtOff = nxt.has("o") ? Math.round(nxt.get("o").getAsDouble() * 1000.0) : off;
+                            if (lineStart + nxtOff > ws) we = lineStart + nxtOff;
+                        }
+                        syl.syllable(ws, Math.max(we, ws + 100), c, false);
+                    }
+                }
+                LyricsData.LyricsLine ll = syl.build(lineStart, lineEnd, fallback);
+                if (ll != null) {
+                    if (ll.words.isEmpty()) splitLineIntoWords(ll);
+                    lyrics.lines.add(ll);
+                }
+            }
+        } catch (RuntimeException ignored) {
+        }
+        if (lyrics.lines.isEmpty()) return asLine(lyrics);
+        lyrics.lines.sort((a, b) -> Long.compare(a.startTime, b.startTime));
+        LyricsData.insertInterludes(lyrics, INTERLUDE_GAP_MS);
+        return lyrics;
     }
 
     /** YRC and KRC share one shape; KRC word times are offsets from the line start. */
@@ -92,6 +165,10 @@ public final class SyllableLyricsParser {
     public static LyricsData parseQrc(String raw) {
         LyricsData lyrics = new LyricsData(LyricsData.Type.SYLLABLE);
         if (raw == null) return asLine(lyrics);
+        if (RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw, RustLyricsCore.FMT_QRC);
+            if (nativeOut != null) return nativeOut;
+        }
         Matcher env = QRC_BODY.matcher(raw);
         String body = env.find() ? xmlUnescape(env.group(1)) : raw;
         for (String rawLine : body.split("\\r?\\n")) {
@@ -132,12 +209,16 @@ public final class SyllableLyricsParser {
 
     /**
      * Standard LRC → Type.LINE with words timed by length. Handles repeated time tags
-     * ("[00:12.00][01:30.00]chorus"), 1–3 digit fractions, "mm:ss:xx", metadata tags and
-     * out-of-order lines.
+     * ("[00:12.00][01:30.00]chorus"), 1–3 digit fractions, "mm:ss:xx", metadata tags,
+     * {@code [offset:±ms]}, and out-of-order lines.
      */
     public static LyricsData parseLrc(String raw) {
         LyricsData lyrics = new LyricsData(LyricsData.Type.LINE);
         if (raw == null) return lyrics;
+        if (RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw, RustLyricsCore.FMT_LRC);
+            if (nativeOut != null) return nativeOut;
+        }
         for (String rawLine : raw.split("\\r?\\n")) {
             String line = rawLine.trim();
             Matcher tag = LRC_TIME.matcher(line);

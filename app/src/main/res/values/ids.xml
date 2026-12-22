@@ -2,4 +2,6 @@
 <resources>
     <!-- View tag: which Lyra mood an ImageView shows (LyraFace). -->
     <item name="lyra_face_mood" type="id" />
+    <!-- View tag: marks that LyraFace attached its window lifecycle listener. -->
+    <item name="lyra_face_attached" type="id" />
 </resources>

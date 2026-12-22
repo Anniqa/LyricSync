@@ -26,19 +26,15 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.lyricsync.app.ai.service.SongChatManager;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor;
 import com.lyricsync.app.overlay.FloatingOverlayService;
 import com.lyricsync.app.ui.Anim;
-import com.lyricsync.app.ui.main.AiAccountSection;
+import com.lyricsync.app.ui.main.AiProviderSection;
 import com.lyricsync.app.ui.main.AppearanceSection;
 import com.lyricsync.app.ui.main.DeveloperSection;
 import com.lyricsync.app.ui.main.HeroSection;
 import com.lyricsync.app.ui.main.LanguageSection;
 import com.lyricsync.app.ui.main.LyricsApiSection;
 import com.lyricsync.app.ui.main.MainPrefs;
-import com.lyricsync.app.ui.main.AiProviderSection;
-import com.lyricsync.app.ui.main.ModelCatalog;
 import com.lyricsync.app.ui.main.PermissionsSection;
 import com.lyricsync.app.ui.main.SyncSection;
 import com.lyricsync.app.ui.main.TranslationSection;
@@ -47,12 +43,9 @@ import com.lyricsync.app.util.Haptics;
 import com.lyricsync.app.util.LocaleHelper;
 import com.lyricsync.app.util.NowPlaying;
 
-import java.util.List;
-
 /**
  * Main screen host. Each card is owned by a section controller in {@code ui.main};
  * this class wires lifecycle, insets, the entrance and the start/stop flow.
- * Design spec: LyricSync-docs/design/main-ui-spec.md.
  */
 public class MainActivity extends AppCompatActivity implements NowPlaying.Listener {
     private static final String TAG = "MainActivity";
@@ -60,30 +53,11 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
     /** The service flips its running flag asynchronously; re-read this long after start/stop. */
     private static final long SERVICE_STATE_RECHECK_MS = 350;
 
-    /** Curated Antigravity models (kept public for existing callers; owned by ModelCatalog). */
-    public static final List<String> BASE_ANTIGRAVITY_MODELS = ModelCatalog.BASE_MODELS;
-
-    /** Kept for API compatibility; the picker now uses {@link ModelCatalog.Entry}. */
-    public static class ModelMeta {
-        public final String id;
-        public final String displayName;
-        public final String description;
-        public final int iconRes;
-
-        public ModelMeta(String id, String displayName, String description, int iconRes) {
-            this.id = id;
-            this.displayName = displayName;
-            this.description = description;
-            this.iconRes = iconRes;
-        }
-    }
-
     private final Handler handler = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
 
     private HeroSection hero;
     private PermissionsSection permissions;
-    private AiAccountSection ai;
     private AiProviderSection provider;
     private DeveloperSection developer;
     private boolean entrancePlayed;
@@ -100,10 +74,6 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
         setContentView(R.layout.activity_main);
 
         prefs = getSharedPreferences(MainPrefs.FILE, MODE_PRIVATE);
-        AntigravityToolExecutor.setSearchModel(
-                prefs.getString(MainPrefs.AI_SEARCH_MODEL, AntigravityToolExecutor.UNIFIED_SEARCH_MODEL));
-        AntigravityToolExecutor.setChatModelSupplier(() ->
-                prefs.getString(MainPrefs.AI_MODEL, SongChatManager.DEFAULT_MODEL));
 
         applyWindowInsets();
         hero = new HeroSection(this);
@@ -112,7 +82,6 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
         new SyncSection(this, prefs);
         new TranslationSection(this, prefs);
         new LyricsApiSection(this, prefs);
-        ai = new AiAccountSection(this, prefs);
         provider = new AiProviderSection(this, prefs);
         new LanguageSection(this);
         developer = new DeveloperSection(this, prefs, handler);
@@ -128,7 +97,6 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
         super.onResume();
         permissions.refresh();
         hero.updateRunning(FloatingOverlayService.isRunning());
-        ai.refresh();
         provider.updateStatus();
         NowPlaying.addListener(this);
         if (!entrancePlayed) {
@@ -150,7 +118,6 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
         developer.release();
         handler.removeCallbacksAndMessages(null);
         hero.release();
-        ai.release();
         provider.release();
     }
 
@@ -193,7 +160,7 @@ public class MainActivity extends AppCompatActivity implements NowPlaying.Listen
                 findViewById(R.id.card_translation),
                 findViewById(R.id.card_lyrics_api),
                 findViewById(R.id.section_ai),
-                findViewById(R.id.card_ai_account),
+                findViewById(R.id.card_ai_provider),
                 findViewById(R.id.section_more),
                 findViewById(R.id.card_language),
                 findViewById(R.id.card_dev));

@@ -84,7 +84,7 @@ public final class CodexAuth {
             synchronized (CodexAuth.class) {
                 if (instance == null) {
                     instance = new CodexAuth(context.getApplicationContext()
-                            .getSharedPreferences(AntigravityAuthManager.PREF_NAME, android.content.Context.MODE_PRIVATE), null);
+                            .getSharedPreferences("lyricsync", android.content.Context.MODE_PRIVATE), null);
                 }
             }
         }

@@ -7,13 +7,17 @@ import android.os.Looper;
 import com.lyricsync.app.lyrics.cache.LyricsCacheManager;
 import com.lyricsync.app.lyrics.model.LyricsData;
 import com.lyricsync.app.lyrics.model.TrackInfo;
+import com.lyricsync.app.lyrics.provider.AppleMusicLyricsProvider;
 import com.lyricsync.app.lyrics.provider.BetterLyricsProvider;
 import com.lyricsync.app.lyrics.provider.KugouLyricsProvider;
 import com.lyricsync.app.lyrics.provider.LRCLIBProvider;
 import com.lyricsync.app.lyrics.provider.LyricsPlusProvider;
 import com.lyricsync.app.lyrics.provider.LyricsProvider;
+import com.lyricsync.app.lyrics.provider.MusixmatchProvider;
 import com.lyricsync.app.lyrics.provider.NeteaseLyricsProvider;
+import com.lyricsync.app.lyrics.provider.QQMusicProvider;
 import com.lyricsync.app.lyrics.provider.SpicyLyricsProvider;
+import com.lyricsync.app.lyrics.provider.TrackMetadataEnricher;
 import com.lyricsync.app.lyrics.util.LyricsCleanup;
 import com.lyricsync.app.lyrics.util.TrackQuery;
 import com.lyricsync.app.util.AppLog;
@@ -33,12 +37,12 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * Finds lyrics for the playing track: cache, then every source at once. Sources are
- * listed by quality; the first word-by-word (SYLLABLE) result in that order wins as soon
- * as every better source has answered, and a slow better source gets at most
- * {@link #graceMs} once a SYLLABLE result is in hand. Without one, the best line-synced
- * result wins. The same engine serves {@link #search}, where the user (or the AI) edits
- * the query and picks a result. Concurrent requests for one track share a fetch.
+ * Finds lyrics for the playing track: cache, fast canonical metadata enrichment (iTunes/Deezer),
+ * then every source at once. Sources are listed by syllable quality; the first word-by-word
+ * (SYLLABLE) result in that order wins as soon as every better source has answered, and a slow
+ * better source gets at most {@link #graceMs} once a SYLLABLE result is in hand. Without one,
+ * the best line-synced result wins. The same engine serves {@link #search}, where the user (or
+ * the AI) edits the query and picks a result. Concurrent requests for one track share a fetch.
  * Callbacks run on the main thread.
  */
 public class LyricsProviderManager {
@@ -89,15 +93,19 @@ public class LyricsProviderManager {
     });
     private final Handler mainHandler;
     private final Map<String, List<LyricsCallback>> inFlight = new HashMap<>();
-    long graceMs = 2500;
+    private final boolean enrichMetadata;
+    long graceMs = 1600;
 
     public LyricsProviderManager(Context context) {
-        this(new LyricsCacheManager(context), null, null, mainHandler());
-        // Quality order: Apple-grade syllable timing first, then the big CJK catalogues, then line sync.
+        this(new LyricsCacheManager(context), null, null, mainHandler(), true);
+        // Quality order: Apple-grade syllable sources first, Musixmatch RichSync, CJK word-timed catalogues, then line sync.
         providers.add(new SpicyLyricsProvider(context));
+        providers.add(new AppleMusicLyricsProvider());
         providers.add(new BetterLyricsProvider());
         providers.add(new LyricsPlusProvider());
+        providers.add(new MusixmatchProvider());
         providers.add(new KugouLyricsProvider());
+        providers.add(new QQMusicProvider());
         providers.add(new NeteaseLyricsProvider());
         providers.add(new LRCLIBProvider());
     }
@@ -105,9 +113,15 @@ public class LyricsProviderManager {
     /** For tests: explicit cache, providers, executor; a null handler runs callbacks inline. */
     public LyricsProviderManager(LyricsCacheManager cache, List<LyricsProvider> providers,
                                  ExecutorService executor, Handler handler) {
+        this(cache, providers, executor, handler, false);
+    }
+
+    private LyricsProviderManager(LyricsCacheManager cache, List<LyricsProvider> providers,
+                                  ExecutorService executor, Handler handler, boolean enrichMetadata) {
         this.cache = cache != null ? cache : new LyricsCacheManager(null);
         this.executor = executor != null ? executor : Executors.newFixedThreadPool(3);
         this.mainHandler = handler;
+        this.enrichMetadata = enrichMetadata;
         if (providers != null) this.providers.addAll(providers);
     }
 
@@ -150,6 +164,9 @@ public class LyricsProviderManager {
             return cached;
         }
         TrackQuery q = TrackQuery.from(track);
+        if (enrichMetadata) {
+            q = TrackMetadataEnricher.enrich(q, sources);
+        }
         Race race = new Race(q);
         race.start(null);
         LyricsData best = race.awaitBest(cached != null && !cached.isEmpty() ? cached : null);

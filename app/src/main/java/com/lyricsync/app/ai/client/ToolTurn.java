@@ -1,11 +1,11 @@
 package com.lyricsync.app.ai.client;
 
-import com.lyricsync.app.ai.client.AntigravityApiClient.Cancellable;
-import com.lyricsync.app.ai.client.AntigravityApiClient.FunctionCall;
-import com.lyricsync.app.ai.client.AntigravityApiClient.StreamListener;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.SourceItem;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolCallback;
-import com.lyricsync.app.ai.tools.AntigravityToolExecutor.ToolResult;
+import com.lyricsync.app.ai.client.AiApiClient.Cancellable;
+import com.lyricsync.app.ai.client.AiApiClient.FunctionCall;
+import com.lyricsync.app.ai.client.AiApiClient.StreamListener;
+import com.lyricsync.app.ai.tools.AiToolExecutor.SourceItem;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolCallback;
+import com.lyricsync.app.ai.tools.AiToolExecutor.ToolResult;
 import com.lyricsync.app.ai.tools.ToolArgs;
 
 import java.io.IOException;
@@ -23,7 +23,7 @@ import okhttp3.Response;
  * running the tools, the loop guard and the listener calls live here once.
  */
 abstract class ToolTurn implements Cancellable {
-    private final AntigravityApiClient owner;
+    private final AiApiClient owner;
     private final StreamListener listener;
     private final StringBuilder text = new StringBuilder();
     private final List<String> sources = new ArrayList<>();
@@ -36,7 +36,7 @@ abstract class ToolTurn implements Cancellable {
     int promptTokens;
     int candidateTokens;
 
-    ToolTurn(AntigravityApiClient owner, StreamListener listener) {
+    ToolTurn(AiApiClient owner, StreamListener listener) {
         this.owner = owner;
         this.listener = listener;
     }
@@ -113,7 +113,7 @@ abstract class ToolTurn implements Cancellable {
     /** The reply finished: run its tool calls, or answer when there are none (or the loop guard hits). */
     final void onReply(List<FunctionCall> calls) {
         if (isCancelled()) return;
-        if (calls.isEmpty() || toolRounds >= AntigravityApiClient.MAX_TOOL_ITERATIONS) {
+        if (calls.isEmpty() || toolRounds >= AiApiClient.MAX_TOOL_ITERATIONS) {
             complete();
             return;
         }

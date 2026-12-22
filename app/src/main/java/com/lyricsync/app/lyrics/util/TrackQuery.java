@@ -44,9 +44,12 @@ public final class TrackQuery {
     public final boolean fromVideo;
     /** Album as the player reported it, "" when unknown (some sources key their cache on it). */
     public final String album;
+    /** Numeric Apple Music / iTunes track id when resolved, else null. */
+    public final String appleTrackId;
 
     private TrackQuery(String title, String artist, String artists, List<String> aliases,
-                       long durationMs, String spotifyId, boolean fromVideo, String album) {
+                       long durationMs, String spotifyId, boolean fromVideo, String album,
+                       String appleTrackId) {
         this.title = title;
         this.artist = artist;
         this.artists = artists;
@@ -55,13 +58,38 @@ public final class TrackQuery {
         this.spotifyId = spotifyId;
         this.fromVideo = fromVideo;
         this.album = album == null ? "" : album.trim();
+        this.appleTrackId = appleTrackId != null && !appleTrackId.trim().isEmpty() ? appleTrackId.trim() : null;
     }
 
     public static TrackQuery from(TrackInfo t) {
         if (t == null) return of("", "", 0);
         TrackQuery q = of(t.title, t.artist, t.duration);
         return new TrackQuery(q.title, q.artist, q.artists, q.aliases, q.durationMs, spotifyId(t.trackId),
-                q.fromVideo, t.album);
+                q.fromVideo, t.album, null);
+    }
+
+    /** Returns a copy enriched with canonical album, duration, aliases, and/or Apple Music track id. */
+    public TrackQuery withEnrichment(String canonicalAlbum, long canonicalDurationMs,
+                                     List<String> extraAliases, String resolvedAppleId) {
+        String newAlbum = !album.isEmpty() ? album : (canonicalAlbum == null ? "" : canonicalAlbum.trim());
+        long newDur = (durationMs > 0 && !fromVideo) ? durationMs
+                : (canonicalDurationMs > 0 ? canonicalDurationMs : durationMs);
+        boolean newFromVideo = fromVideo && canonicalDurationMs <= 0;
+        List<String> merged = new ArrayList<>(aliases);
+        if (extraAliases != null) {
+            for (String a : extraAliases) {
+                if (a == null) continue;
+                String t = a.trim();
+                if (t.isEmpty() || t.equalsIgnoreCase(title)) continue;
+                boolean dup = false;
+                for (String existing : merged) {
+                    if (existing.equalsIgnoreCase(t)) { dup = true; break; }
+                }
+                if (!dup) merged.add(t);
+            }
+        }
+        String newAppleId = appleTrackId != null ? appleTrackId : resolvedAppleId;
+        return new TrackQuery(title, artist, artists, merged, newDur, spotifyId, newFromVideo, newAlbum, newAppleId);
     }
 
     public static TrackQuery of(String rawTitle, String rawArtist, long durationMs) {
@@ -134,7 +162,7 @@ public final class TrackQuery {
         for (String a : aliases) {
             if (!a.isEmpty() && !a.equalsIgnoreCase(title) && !clean.contains(a)) clean.add(a);
         }
-        return new TrackQuery(title, artist, artists, clean, durationMs, null, fromVideo, "");
+        return new TrackQuery(title, artist, artists, clean, durationMs, null, fromVideo, "", null);
     }
 
     /** Title first, then the aliases: the spellings a provider should search, in order. */

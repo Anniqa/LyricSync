@@ -32,3 +32,6 @@ build-output/
 
 # Personal mascot art (third-party fan art): local builds only, never published
 app/src/local/
+
+# Rust native core build artifacts
+rust-core/target/

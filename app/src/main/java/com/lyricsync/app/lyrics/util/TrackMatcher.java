@@ -1,5 +1,7 @@
 package com.lyricsync.app.lyrics.util;
 
+import com.lyricsync.app.lyrics.nativecore.RustLyricsCore;
+
 import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -10,7 +12,8 @@ import java.util.regex.Pattern;
 
 /**
  * One scoring rule for every lyrics source: how well does a search candidate
- * (title, artist, duration) match the track that is playing? Pure JVM.
+ * (title, artist, duration) match the track that is playing? Uses the native Rust
+ * multi-script fuzzy matcher ({@link RustLyricsCore}) when loaded, with a pure-JVM fallback.
  *
  * score = 0.50·title + 0.35·artist + 0.15·duration − 0.25 if the candidate is a
  * different version (remix, live, cover, karaoke …) the player did not ask for.
@@ -29,7 +32,8 @@ public final class TrackMatcher {
     /** Markers of a different recording/arrangement than the original song. */
     private static final Set<String> VERSION_WORDS = new HashSet<>(java.util.Arrays.asList(
             "remix", "mix", "live", "cover", "karaoke", "instrumental", "inst", "acoustic", "sped",
-            "slowed", "nightcore", "reverb", "demo", "dj", "8d", "piano", "orchestra", "guitar", "lofi"));
+            "slowed", "nightcore", "reverb", "demo", "dj", "8d", "piano", "orchestra", "guitar", "lofi",
+            "koplo", "dangdut", "akustik", "orkestra", "mashup", "medley", "unplugged", "acapella"));
     private static final String[] VERSION_CJK = {
             "现场", "現場", "翻唱", "伴奏", "纯音乐", "純音樂", "钢琴", "鋼琴", "吉他", "ピアノ", "オルゴール",
             "カラオケ", "ライブ", "라이브", "커버"};
@@ -38,6 +42,11 @@ public final class TrackMatcher {
 
     public static double score(String qTitle, List<String> aliases, String qArtist, long qDurationMs,
                                String cTitle, String cArtist, long cDurationMs) {
+        if (RustLyricsCore.isAvailable()) {
+            double nativeScore = RustLyricsCore.scoreCandidate(
+                    qTitle, aliases, qArtist, qDurationMs, cTitle, cArtist, cDurationMs);
+            if (!Double.isNaN(nativeScore)) return nativeScore;
+        }
         double ts = titleSimilarity(qTitle, cTitle);
         if (aliases != null) {
             for (String a : aliases) ts = Math.max(ts, titleSimilarity(a, cTitle));
@@ -64,12 +73,20 @@ public final class TrackMatcher {
     /** Title similarity in [0,1]; compares both the full titles and their bracket-free bases. */
     public static double titleSimilarity(String a, String b) {
         if (blank(a) || blank(b)) return 0;
+        if (RustLyricsCore.isAvailable()) {
+            double nativeSim = RustLyricsCore.titleSimilarity(a, b);
+            if (!Double.isNaN(nativeSim)) return nativeSim;
+        }
         return Math.max(similarity(a, b), similarity(base(a), base(b)));
     }
 
     /** Artist similarity in [0,1]; multi-artist strings are compared name by name. */
     public static double artistSimilarity(String a, String b) {
         if (blank(a) || blank(b)) return 0;
+        if (RustLyricsCore.isAvailable()) {
+            double nativeSim = RustLyricsCore.artistSimilarity(a, b);
+            if (!Double.isNaN(nativeSim)) return nativeSim;
+        }
         double best = similarity(a, b);
         for (String pa : splitArtists(a)) {
             for (String pb : splitArtists(b)) best = Math.max(best, similarity(pa, pb));
@@ -80,6 +97,10 @@ public final class TrackMatcher {
     /** True when {@code candidate} names a version marker (remix, live …) that {@code query} lacks. */
     public static boolean isOtherVersion(String query, String candidate) {
         if (blank(candidate)) return false;
+        if (RustLyricsCore.isAvailable()) {
+            Boolean nativeRes = RustLyricsCore.isOtherVersion(query == null ? "" : query, candidate);
+            if (nativeRes != null) return nativeRes;
+        }
         Set<String> q = words(query == null ? "" : query);
         Set<String> c = words(candidate);
         for (String w : c) {
@@ -95,6 +116,10 @@ public final class TrackMatcher {
     /** Lowercase, accents folded, width-folded, punctuation collapsed to single spaces. */
     public static String normalize(String s) {
         if (s == null) return "";
+        if (RustLyricsCore.isAvailable()) {
+            String nativeNorm = RustLyricsCore.normalize(s);
+            if (nativeNorm != null) return nativeNorm;
+        }
         String folded = Normalizer.normalize(s, Normalizer.Form.NFD).replaceAll("[\\u0300-\\u036f]", "");
         folded = Normalizer.normalize(folded, Normalizer.Form.NFKC).toLowerCase(Locale.ROOT).replace("&", " and ");
         return NON_WORD.matcher(folded).replaceAll(" ").trim();

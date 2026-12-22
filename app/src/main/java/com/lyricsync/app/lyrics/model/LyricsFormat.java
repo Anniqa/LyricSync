@@ -1,16 +1,19 @@
 package com.lyricsync.app.lyrics.model;
 
+import com.lyricsync.app.lyrics.nativecore.RustLyricsCore;
+
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
  * Recognises a lyrics file by its content and parses it, for lyrics a user pastes or
- * an AI hands over: TTML, QRC, KRC (decrypted text), YRC, Enhanced LRC, LRC or plain
- * text. Pure JVM.
+ * an AI hands over: TTML, QRC, KRC (decrypted text), YRC, Musixmatch RichSync,
+ * Enhanced LRC, LRC or plain text. Uses the native Rust engine when loaded, with a
+ * pure-JVM fallback.
  */
 public final class LyricsFormat {
 
-    public enum Kind { TTML, QRC, KRC, YRC, ENHANCED_LRC, LRC, PLAIN }
+    public enum Kind { TTML, QRC, KRC, YRC, ENHANCED_LRC, LRC, PLAIN, RICHSYNC }
 
     private static final Pattern QRC = Pattern.compile("(?m)^\\[\\d+,\\d+][^\\n]*?\\(\\d+,\\d+\\)");
     private static final Pattern KRC = Pattern.compile("(?m)^\\[\\d+,\\d+][^\\n]*?<\\d+,\\d+,-?\\d+>");
@@ -23,7 +26,20 @@ public final class LyricsFormat {
 
     public static Kind detect(String raw) {
         String s = raw == null ? "" : raw;
+        if (RustLyricsCore.isAvailable()) {
+            switch (RustLyricsCore.detectFormat(s)) {
+                case RustLyricsCore.FMT_TTML: return Kind.TTML;
+                case RustLyricsCore.FMT_QRC: return Kind.QRC;
+                case RustLyricsCore.FMT_KRC: return Kind.KRC;
+                case RustLyricsCore.FMT_YRC: return Kind.YRC;
+                case RustLyricsCore.FMT_ENHANCED_LRC: return Kind.ENHANCED_LRC;
+                case RustLyricsCore.FMT_LRC: return Kind.LRC;
+                case RustLyricsCore.FMT_RICHSYNC: return Kind.RICHSYNC;
+                default: return Kind.PLAIN;
+            }
+        }
         if (s.contains("<tt") && s.contains("<p")) return Kind.TTML;
+        if (s.trim().startsWith("[") && s.contains("\"ts\"") && s.contains("\"l\"")) return Kind.RICHSYNC;
         if (s.contains("LyricContent=") || QRC.matcher(s).find()) return Kind.QRC;
         if (KRC.matcher(s).find()) return Kind.KRC;
         if (YRC.matcher(s).find()) return Kind.YRC;
@@ -33,11 +49,16 @@ public final class LyricsFormat {
 
     /** Parses {@code raw} by its detected kind; never null, empty when nothing was readable. */
     public static LyricsData parse(String raw) {
+        if (RustLyricsCore.isAvailable()) {
+            LyricsData nativeOut = RustLyricsCore.parse(raw == null ? "" : raw, RustLyricsCore.FMT_AUTO);
+            if (nativeOut != null) return nativeOut;
+        }
         switch (detect(raw)) {
             case TTML: return TtmlParser.parse(raw);
             case QRC: return SyllableLyricsParser.parseQrc(raw);
             case KRC: return SyllableLyricsParser.parseKrc(raw);
             case YRC: return SyllableLyricsParser.parseYrc(raw);
+            case RICHSYNC: return SyllableLyricsParser.parseRichSync(raw);
             case ENHANCED_LRC: return parseEnhancedLrc(raw);
             case LRC: return SyllableLyricsParser.parseLrc(raw);
             default: return parsePlain(raw);

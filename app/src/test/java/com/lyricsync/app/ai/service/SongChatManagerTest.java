@@ -2,7 +2,7 @@ package com.lyricsync.app.ai.service;
 
 import android.content.SharedPreferences;
 
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.history.AiChatHistoryManager;
 import com.lyricsync.app.ai.model.AiChatMessage;
 
@@ -30,7 +30,7 @@ public class SongChatManagerTest {
 
     @Before
     public void setUp() {
-        chatManager = new SongChatManager(null, "gemini-3.8-flash-high");
+        chatManager = new SongChatManager(null, "gpt-5.4");
         fakePrefs = new FakeSharedPreferences();
         historyManager = new AiChatHistoryManager(fakePrefs);
         chatManager.setHistoryManager(historyManager);
@@ -38,7 +38,7 @@ public class SongChatManagerTest {
 
     @Test
     public void testInitialState() {
-        assertEquals("gemini-3.8-flash-high", chatManager.getModelId());
+        assertEquals("gpt-5.4", chatManager.getModelId());
         assertTrue(chatManager.getHistory().isEmpty());
         assertTrue(chatManager.getLastWebSources().isEmpty());
         assertNotNull(chatManager.getActiveSessionId());

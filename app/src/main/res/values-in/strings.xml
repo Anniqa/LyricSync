@@ -87,23 +87,13 @@
     <string name="notif_hide">Sembunyikan</string>
     <string name="notif_show">Tampilkan</string>
     <string name="notif_stop">Berhenti</string>
-    <!-- Google Antigravity AI -->
-    <string name="ai_account_title">Google Antigravity AI</string>
-    <string name="ai_account_desc">Dukung terjemahan puitis dan analisis lagu dengan Gemini AI</string>
-    <string name="ai_connect_google">Hubungkan Google (Antigravity)</string>
-    <string name="ai_manual_token">Atau masukkan token penyegar secara manual</string>
-    <string name="ai_manual_token_title">Masukkan Refresh Token</string>
-    <string name="ai_manual_token_hint">Tempel refresh token Antigravity Anda di sini</string>
-    <string name="ai_disconnect">Keluar</string>
-    <string name="ai_quota_weekly">Kuota Mingguan</string>
-    <string name="ai_quota_5h">Kuota 5-Jam</string>
     <string name="ai_search_model_label">Model Grounding Pencarian</string>
     <string name="ai_search_model_unified">Terpadu (Sama dengan model chat)</string>
     <string name="ai_search_model_unified_sub">Semua ditangani 1 model (%s)</string>
     <string name="ai_custom_model">Model Kustom...</string>
     <string name="ai_custom_model_title">ID Model Kustom</string>
-    <string name="ai_custom_model_hint">Masukkan ID model (misal: gemini-3.8-flash-low)</string>
-    <string name="ai_translation_label">Gunakan Gemini AI untuk terjemahan puitis</string>
+    <string name="ai_disconnect">Putuskan</string>
+    <string name="ai_translation_label">Gunakan AI untuk terjemahan puitis</string>
     <!-- App Language -->
     <string name="app_language_title">Bahasa Aplikasi</string>
     <string name="app_language_desc">Pilih bahasa antarmuka aplikasi dan respon AI</string>
@@ -149,7 +139,7 @@
     <string name="ai_greeting_no_lyrics">Lirik “%1$s” belum ketemu. Tapi aku tetap bisa cerita soal lagunya, kalau kamu minta baik-baik.</string>
     <string name="ai_web_sources_label">Sumber Web</string>
     <string name="ai_thinking">Lyra sedang berpikir…</string>
-    <string name="ai_login_required">Hubungkan akun Google atau atur provider AI kustom di pengaturan.</string>
+    <string name="ai_login_required">Atur penyedia AI terlebih dahulu di Pengaturan → AI (ChatGPT Codex atau API OpenAI-compatible).</string>
     <string name="ai_web_search_active">AI Web Search aktif</string>
     <string name="ai_web_search_inactive">AI Web Search nonaktif</string>
     <string name="ai_link_error">Tidak dapat membuka tautan: %1$s</string>
@@ -189,16 +179,9 @@
     <!-- Lyric Retry & AI Retrieval -->
     <string name="btn_retry_standard">Coba Lagi</string>
     <string name="settings_open_failed">Tidak dapat membuka layar pengaturan</string>
-    <string name="google_signin_opening">Membuka browser untuk login Google…</string>
-    <string name="google_signin_success">Berhasil login: %1$s</string>
-    <string name="google_signin_failed">Gagal login: %1$s</string>
-    <string name="google_signed_out">Berhasil logout</string>
-    <string name="google_connected">Berhasil terhubung: %1$s</string>
-    <string name="google_connect_failed">Gagal: %1$s</string>
     <string name="ai_model_set">Model AI diatur ke: %1$s</string>
     <!-- Overlay formatting -->
     <string name="overlay_track_line">%1$s • %2$s</string>
-    <string name="overlay_ai_quota">AI Quota: %1$d%%</string>
     <string name="overlay_web_sources_prefix">%1$s:\u0020</string>
     <string name="overlay_sync_offset_value">%1$d ms</string>
     <string name="overlay_sync_offset_positive">+%1$d ms</string>
@@ -214,7 +197,6 @@
     <string name="main_offset_plus">10 ms lebih lambat</string>
     <string name="main_step_one">1</string>
     <string name="main_step_two">2</string>
-    <string name="main_ai_connected_fallback">Google Antigravity terhubung</string>
     <string name="main_version">LyricSync %1$s</string>
     <string name="main_target_lang_hint">Bahasa tujuan</string>
     <string-array name="main_target_lang_names">
@@ -231,12 +213,10 @@
     <string name="ai_custom_scanning">Memindai model…</string>
     <string name="ai_custom_scan_failed">Gagal memuat model: %1$s</string>
     <string name="web_search_title">Pencarian web</string>
-    <string name="web_search_using_gemini">Mencari dengan Gemini (akun Google)</string>
     <string name="web_search_using_exa">Mencari dengan Exa</string>
-    <string name="web_search_none">Pencarian web mati: hubungkan Google atau tambah key Exa</string>
+    <string name="web_search_none">Pencarian web mati — tambahkan kunci API Exa di bawah untuk mengaktifkannya.</string>
     <string name="exa_key_status_none">Belum diisi</string>
     <string name="exa_key_status_set">Sudah diisi</string>
-    <string name="exa_first_label">Utamakan Exa dibanding Gemini</string>
     <string name="exa_key_get">Dapatkan API key Exa</string>
     <string name="exa_key_dialog_title">API key Exa</string>
     <string name="exa_key_dialog_msg">Pencarian web untuk provider apa pun. Buat key di dashboard.exa.ai; kosongkan untuk menghapus.</string>
@@ -273,9 +253,7 @@
         <item quantity="other">%1$d baris · %2$s</item>
     </plurals>
     <string name="provider_title">Provider AI</string>
-    <string name="provider_desc">Pilih AI yang menjawab. Ketuk provider untuk memakainya; pensil untuk mengeditnya.</string>
-    <string name="provider_google">Google Antigravity</string>
-    <string name="provider_google_off">Belum terhubung: hubungkan akun di bawah</string>
+    <string name="provider_desc">Pilih ChatGPT (Codex) atau tambahkan penyedia API OpenAI-compatible (DeepSeek, OpenRouter, Ollama…).</string>
     <string name="provider_add">Tambah provider</string>
     <string name="provider_edit">Edit provider</string>
     <string name="provider_edit_cd">Edit %1$s</string>
@@ -297,11 +275,10 @@
     <string name="provider_delete">Hapus provider</string>
     <string name="provider_delete_title">Hapus %1$s?</string>
     <string name="provider_delete_msg">URL dan key-nya dihapus dari perangkat ini. Kalau sedang dipakai, aplikasi kembali ke Google.</string>
-    <string name="web_search_desc">Membuat AI bisa mencari info di internet. Berlaku untuk provider mana pun.</string>
+    <string name="web_search_desc">Kunci API Exa opsional agar Lyra bisa mencari latar belakang lagu dan wawancara di web.</string>
     <string name="exa_key_label">API key Exa</string>
     <string name="exa_key_add">Tambah</string>
     <string name="exa_key_change">Ubah</string>
-    <string name="exa_first_desc">Pakai Exa walau Google terhubung.</string>
     <string name="codex_title">ChatGPT (Codex)</string>
     <string name="codex_desc">Pakai akun ChatGPT kamu: Free, Plus atau Pro. Tanpa API key; pemakaian dihitung dari paket ChatGPT.</string>
     <string name="codex_login">Masuk dengan ChatGPT</string>

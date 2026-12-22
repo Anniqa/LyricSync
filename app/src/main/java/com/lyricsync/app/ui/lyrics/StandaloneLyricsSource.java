@@ -7,9 +7,8 @@ import android.os.Looper;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import com.lyricsync.app.ai.auth.AntigravityAuthManager;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.client.AiClients;
-import com.lyricsync.app.ai.client.AntigravityApiClient;
 import com.lyricsync.app.ai.client.LyricActionDelegate;
 import com.lyricsync.app.ai.tools.LyricsEditor;
 import com.lyricsync.app.ai.transliteration.AiSyllableTransliterationService;
@@ -51,10 +50,10 @@ final class StandaloneLyricsSource implements FloatingOverlayService.LyricsSourc
     private final LyricsEditor editor = new LyricsEditor();
     private MediaSessionTracker tracker;
     private LyricsProviderManager lyricsManager;
-    private AntigravityApiClient ai;
+    private AiApiClient ai;
     private AiSyllableTransliterationService transliterator;
     private AiTranslationService translator;
-    private AntigravityApiClient.Cancellable translitCall;
+    private AiApiClient.Cancellable translitCall;
     private TrackInfo track;
     private LyricsData lyrics;
     private String pendingKey;
@@ -85,8 +84,7 @@ final class StandaloneLyricsSource implements FloatingOverlayService.LyricsSourc
         lyricsManager = new LyricsProviderManager(context);
         ai = AiClients.forApp(context);
         transliterator = new AiSyllableTransliterationService(context, ai);
-        translator = new AiTranslationService(context, AntigravityAuthManager.getInstance(context), ai,
-                new GoogleTranslateService());
+        translator = new AiTranslationService(context, ai, new GoogleTranslateService());
         prefs.registerOnSharedPreferenceChangeListener(prefListener);
         tracker = new MediaSessionTracker(context);
         long offset = prefs.getLong(MainPrefs.SYNC_OFFSET_MS, 0);

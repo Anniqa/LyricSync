@@ -5,7 +5,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.lyricsync.app.ai.client.AntigravityApiClient;
+import com.lyricsync.app.ai.client.AiApiClient;
 import com.lyricsync.app.ai.model.AiChatMessage;
 import com.lyricsync.app.lyrics.model.LyricsData;
 
@@ -103,7 +103,7 @@ public class AiSyllableTransliterationServiceTest {
         FakeApi api = new FakeApi(null);
         api.hold = true;
         Outcome out = new Outcome();
-        AntigravityApiClient.Cancellable job = new AiSyllableTransliterationService(api, null)
+        AiApiClient.Cancellable job = new AiSyllableTransliterationService(api, null)
                 .transliterateSyllablesAsync(lyrics(line("前")), "t", "a", null, out);
         job.cancel();
         api.callback.onComplete("{\"lines\":[{\"index\":0,\"syllables\":[\"zen\"]}]}", null, 0, 0);
@@ -154,7 +154,7 @@ public class AiSyllableTransliterationServiceTest {
         }
     }
 
-    private static final class FakeApi extends AntigravityApiClient {
+    private static final class FakeApi extends AiApiClient {
         final String answer;
         Exception error;
         boolean hold;
@@ -162,7 +162,7 @@ public class AiSyllableTransliterationServiceTest {
         CompletionCallback callback;
 
         FakeApi(String answer) {
-            super(null, null);
+            super();
             this.answer = answer;
         }
 

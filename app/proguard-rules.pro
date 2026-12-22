@@ -6,3 +6,4 @@
 -keep class * extends androidx.room.RoomDatabase
 -dontwarn androidx.room.**
 -keep class com.lyricsync.app.ai.client.AiProfiles$Profile { *; }
+-keep class com.lyricsync.app.lyrics.nativecore.RustLyricsCore { *; }

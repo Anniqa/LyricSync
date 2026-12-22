@@ -87,23 +87,13 @@
     <string name="notif_hide">Hide</string>
     <string name="notif_show">Show</string>
     <string name="notif_stop">Stop</string>
-    <!-- Google Antigravity AI -->
-    <string name="ai_account_title">Google Antigravity AI</string>
-    <string name="ai_account_desc">Power poetic lyrics translation and song insights using Gemini AI</string>
-    <string name="ai_connect_google">Connect Google (Antigravity)</string>
-    <string name="ai_manual_token">Or enter refresh token manually</string>
-    <string name="ai_manual_token_title">Enter Refresh Token</string>
-    <string name="ai_manual_token_hint">Paste your Antigravity refresh token here</string>
-    <string name="ai_disconnect">Logout</string>
-    <string name="ai_quota_weekly">Weekly Quota</string>
-    <string name="ai_quota_5h">5-Hour Quota</string>
     <string name="ai_search_model_label">Search Grounding Model</string>
     <string name="ai_search_model_unified">Unified (Same as chat model)</string>
     <string name="ai_search_model_unified_sub">Everything handled by 1 model (%s)</string>
     <string name="ai_custom_model">Custom Model...</string>
     <string name="ai_custom_model_title">Custom Model ID</string>
-    <string name="ai_custom_model_hint">Enter model ID (e.g. gemini-3.8-flash-low)</string>
-    <string name="ai_translation_label">Use Gemini AI for poetic translation</string>
+    <string name="ai_disconnect">Disconnect</string>
+    <string name="ai_translation_label">Use AI for poetic translation</string>
     <!-- App Language -->
     <string name="app_language_title">App Language</string>
     <string name="app_language_desc">Choose language for app interface and AI responses</string>
@@ -149,7 +139,7 @@
     <string name="ai_greeting_no_lyrics">I couldn’t find lyrics for “%1$s” yet. I can still tell you about it, if you ask nicely.</string>
     <string name="ai_web_sources_label">Web Sources</string>
     <string name="ai_thinking">Lyra is thinking…</string>
-    <string name="ai_login_required">Connect a Google account or set up a custom AI provider in settings.</string>
+    <string name="ai_login_required">Set up an AI provider in Settings → AI first (ChatGPT Codex or an OpenAI-compatible API).</string>
     <string name="ai_web_search_active">AI Web Search enabled</string>
     <string name="ai_web_search_inactive">AI Web Search disabled</string>
     <string name="ai_link_error">Cannot open link: %1$s</string>
@@ -190,16 +180,9 @@
     <string name="btn_retry_standard">Retry</string>
     <!-- Account & settings feedback (localized) -->
     <string name="settings_open_failed">Couldn\'t open that settings screen</string>
-    <string name="google_signin_opening">Opening browser for Google sign-in…</string>
-    <string name="google_signin_success">Signed in: %1$s</string>
-    <string name="google_signin_failed">Sign-in failed: %1$s</string>
-    <string name="google_signed_out">Signed out</string>
-    <string name="google_connected">Connected: %1$s</string>
-    <string name="google_connect_failed">Failed: %1$s</string>
     <string name="ai_model_set">AI model set to: %1$s</string>
     <!-- Overlay formatting (were string-concatenated in code) -->
     <string name="overlay_track_line">%1$s • %2$s</string>
-    <string name="overlay_ai_quota">AI Quota: %1$d%%</string>
     <string name="overlay_web_sources_prefix">%1$s:\u0020</string>
     <string name="overlay_sync_offset_value">%1$d ms</string>
     <string name="overlay_sync_offset_positive">+%1$d ms</string>
@@ -215,7 +198,6 @@
     <string name="main_offset_plus">10 ms later</string>
     <string name="main_step_one">1</string>
     <string name="main_step_two">2</string>
-    <string name="main_ai_connected_fallback">Google Antigravity connected</string>
     <string name="main_version">LyricSync %1$s</string>
     <string name="main_target_lang_hint">Target language</string>
     <string-array name="main_target_lang_names">
@@ -232,12 +214,10 @@
     <string name="ai_custom_scanning">Scanning models…</string>
     <string name="ai_custom_scan_failed">Could not load models: %1$s</string>
     <string name="web_search_title">Web search</string>
-    <string name="web_search_using_gemini">Searching with Gemini (Google account)</string>
     <string name="web_search_using_exa">Searching with Exa</string>
-    <string name="web_search_none">Web search is off: connect Google or add an Exa key</string>
+    <string name="web_search_none">Web search off — add an Exa API key below to enable it.</string>
     <string name="exa_key_status_none">Not set</string>
     <string name="exa_key_status_set">Set</string>
-    <string name="exa_first_label">Prefer Exa over Gemini</string>
     <string name="exa_key_get">Get an Exa API key</string>
     <string name="exa_key_dialog_title">Exa API key</string>
     <string name="exa_key_dialog_msg">Web search for any provider. Create a key at dashboard.exa.ai; leave empty to remove.</string>
@@ -274,9 +254,7 @@
         <item quantity="other">%1$d lines · %2$s</item>
     </plurals>
     <string name="provider_title">AI provider</string>
-    <string name="provider_desc">Choose which AI answers. Tap a provider to use it; the pencil edits it.</string>
-    <string name="provider_google">Google Antigravity</string>
-    <string name="provider_google_off">Not connected: connect your account below</string>
+    <string name="provider_desc">Choose ChatGPT (Codex) or add any OpenAI-compatible API provider (DeepSeek, OpenRouter, Ollama…).</string>
     <string name="provider_add">Add provider</string>
     <string name="provider_edit">Edit provider</string>
     <string name="provider_edit_cd">Edit %1$s</string>
@@ -298,11 +276,10 @@
     <string name="provider_delete">Delete provider</string>
     <string name="provider_delete_title">Delete %1$s?</string>
     <string name="provider_delete_msg">Its URL and key are removed from this device. If it is in use, the app switches back to Google.</string>
-    <string name="web_search_desc">Lets the AI look things up online. Works with any provider.</string>
+    <string name="web_search_desc">Optional Exa API key so Lyra can search the web for song meanings and interviews.</string>
     <string name="exa_key_label">Exa API key</string>
     <string name="exa_key_add">Add</string>
     <string name="exa_key_change">Change</string>
-    <string name="exa_first_desc">Use Exa even when Google is connected.</string>
     <string name="codex_title">ChatGPT (Codex)</string>
     <string name="codex_desc">Use your ChatGPT account: Free, Plus or Pro. No API key needed; usage counts against your ChatGPT plan.</string>
     <string name="codex_login">Sign in with ChatGPT</string>
